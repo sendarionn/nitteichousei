@@ -18,8 +18,10 @@ Node.js 22.6 以降（TypeScriptを直接実行するテストスクリプトの
 
 ```sh
 npm install
-npm run dev        # http://localhost:3000
+npm run dev
 ```
+
+起動後、http://localhost:3000 を開く
 
 環境変数を設定しなくても、Googleカレンダー連携とメール送信以外のすべての機能が動く
 
