@@ -1,5 +1,7 @@
 import "server-only";
 import { db, type Query } from "./db.ts";
+import { RETENTION_DAYS } from "./retention.ts";
+import { PURGE_SQL } from "./schema.ts";
 import { hashToken, newEventId, newRowId, newSecretToken, tokenMatches } from "./tokens.ts";
 import { toParticipant, type PublicEvent, type StoredAnswer } from "./types.ts";
 import type { NewEventInput, ParticipantInput } from "./validate.ts";
@@ -20,7 +22,27 @@ type EventRow = {
 
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
 
+// 保存期間: 最終候補日（確定後は開催日）の終了から90日で、候補・参加者・回答ごと削除する
+// 定期実行は使わず、イベントの作成・表示のついでに、プロセスごと最大10分に1回まとめて削除する
+const PURGE_INTERVAL_MS = 10 * 60_000;
+const g = globalThis as unknown as { __lastPurge?: number };
+
+
+
+export async function purgeExpired(force = false): Promise<number> {
+  const now = Date.now();
+  if (!force && g.__lastPurge && now - g.__lastPurge < PURGE_INTERVAL_MS) return 0;
+  g.__lastPurge = now;
+  const rows = await (await db()).query(`${PURGE_SQL} returning e.id`, [RETENTION_DAYS]);
+  return rows.length;
+}
+
+function purgeInBackground() {
+  purgeExpired().catch(() => (g.__lastPurge = undefined));
+}
+
 export async function createEvent(input: NewEventInput): Promise<{ id: string; adminToken: string }> {
+  purgeInBackground();
   const id = newEventId();
   const adminToken = newSecretToken();
   const d = await db();
@@ -80,6 +102,7 @@ const EVENT_COLS = `id, title, description, duration_minutes, timezone, status, 
 
 export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
   if (!/^[0-9A-Za-z]{12}$/.test(id)) return null;
+  purgeInBackground();
   const d = await db();
   const [row] = await d.query<EventRow>(`select ${EVENT_COLS} from events where id = $1`, [id]);
   return row ? loadEvent(d.query, row) : null;
@@ -126,12 +149,16 @@ export async function getSlotIds(eventId: string): Promise<string[]> {
   return slotIdsOf((await db()).query, eventId);
 }
 
+export const MAX_PARTICIPANTS = 200;
+
 export async function addParticipant(eventId: string, input: ParticipantInput) {
   const id = newRowId();
   const editToken = newSecretToken();
   const d = await db();
   await d.tx(async (q) => {
     await lockOpenEvent(q, eventId);
+    const [c] = await q<{ n: number }>(`select count(*)::int as n from participants where event_id = $1`, [eventId]);
+    if (c.n >= MAX_PARTICIPANTS) throw new ConflictError(`参加者は${MAX_PARTICIPANTS}人までです`);
     await q(
       `insert into participants (id, event_id, name, email, edit_token_hash) values ($1, $2, $3, $4, $5)`,
       [id, eventId, input.name, input.email ?? null, hashToken(editToken)],
@@ -176,6 +203,7 @@ export async function updateParticipant(eventId: string, participantId: string, 
 
 // 開催日時を確定する。確定済みなら ConflictError
 export async function confirmEvent(adminToken: string, slotId: string) {
+  if (!/^[0-9A-Za-z]{32}$/.test(adminToken)) throw new NotFoundError();
   const d = await db();
   return d.tx(async (q) => {
     const [ev] = await q<{ id: string; status: string }>(
@@ -196,4 +224,21 @@ export async function confirmEvent(adminToken: string, slotId: string) {
     );
     return { eventId: ev.id, recipients };
   });
+}
+
+// 参加者本人による回答の削除（編集トークンで本人確認）。確定後も削除できる
+export async function deleteParticipant(eventId: string, participantId: string, token: string) {
+  const d = await db();
+  await d.tx(async (q) => {
+    await authParticipant(q, eventId, participantId, token);
+    await q(`delete from participants where id = $1`, [participantId]);
+  });
+}
+
+// 主催者によるイベントの削除（管理トークンで本人確認）。候補・参加者・回答もまとめて削除する
+export async function deleteEvent(adminToken: string) {
+  if (!/^[0-9A-Za-z]{32}$/.test(adminToken)) throw new NotFoundError();
+  const d = await db();
+  const rows = await d.query(`delete from events where admin_token_hash = $1 returning id`, [hashToken(adminToken)]);
+  if (rows.length === 0) throw new NotFoundError();
 }

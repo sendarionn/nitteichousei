@@ -1,0 +1,66 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
+import { clearCreds, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
+
+// 日程確定後のページで、このブラウザ（または編集用URL）で回答した本人が自分の回答を削除する
+export function OwnResponseDelete({ eventId }: { eventId: string }) {
+  const router = useRouter();
+  const [creds, setCreds] = useState<Creds | null>(null);
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const fromHash = takeCredsFromHash();
+    if (fromHash) saveCreds(eventId, fromHash);
+    const c = fromHash ?? loadCreds(eventId);
+    if (!c) return;
+    fetch(`/api/events/${eventId}/responses/${c.participantId}`, { headers: { "x-edit-token": c.token } })
+      .then(async (r) => {
+        if (!r.ok) return clearCreds(eventId);
+        setName(((await r.json()) as { name: string }).name);
+        setCreds(c);
+      })
+      .catch(() => undefined);
+  }, [eventId]);
+
+  if (!creds) return null;
+
+  async function remove() {
+    if (!creds || !window.confirm(`${name} さんの回答を削除します。元に戻せません`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await fetch(`/api/events/${eventId}/responses/${creds.participantId}`, {
+        method: "DELETE",
+        headers: { "x-edit-token": creds.token },
+      });
+      if (!r.ok) throw new Error();
+      clearCreds(eventId);
+      setCreds(null);
+      router.refresh();
+    } catch {
+      setError("削除できませんでした。しばらく待ってからやり直してください");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="me">
+      <p>
+        <strong>{name}</strong> さんとして回答済み
+      </p>
+      <button type="button" className="link" onClick={remove} disabled={busy}>
+        自分の回答を削除
+      </button>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

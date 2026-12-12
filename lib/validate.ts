@@ -56,11 +56,14 @@ export type ParticipantInput = {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function parseParticipant(body: unknown, slotIds: string[], creating: boolean): ParticipantInput {
+// allowEmail が false（メール通知が無効）の場合、メールアドレスは受け取らず保存しない
+export function parseParticipant(body: unknown, slotIds: string[], creating: boolean, allowEmail = true): ParticipantInput {
   const b = (body ?? {}) as Record<string, unknown>;
   const out: ParticipantInput = {};
   if (creating || "name" in b) out.name = str(b.name, "名前", 50, true);
-  if (creating || "email" in b) {
+  if (!allowEmail) {
+    if (creating) out.email = null;
+  } else if (creating || "email" in b) {
     const e = str(b.email, "メールアドレス", 254, false);
     if (e && !EMAIL_RE.test(e)) throw new InputError("メールアドレスの形式が正しくありません");
     out.email = e || null;

@@ -34,6 +34,15 @@ main {
   padding: 8px 20px 80px;
 }
 
+.site-footer {
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px 20px 40px;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+.site-footer a { color: var(--muted); }
+
 h1 { font-size: 1.5rem; margin: 16px 0 8px; line-height: 1.35; overflow-wrap: anywhere; }
 h2 { font-size: 1.1rem; margin: 0 0 12px; }
 section { margin: 40px 0; }

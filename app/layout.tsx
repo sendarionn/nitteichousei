@@ -13,6 +13,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <Link href="/">日程調整</Link>
         </header>
         <main>{children}</main>
+        <footer className="site-footer">
+          <Link href="/privacy">プライバシーと削除</Link>
+        </footer>
       </body>
     </html>
   );

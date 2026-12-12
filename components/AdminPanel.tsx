@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { formatRange, formatTime } from "@/lib/time.ts";
 import { bestSlotIds, tally, type PublicEvent } from "@/lib/types.ts";
@@ -10,8 +9,7 @@ import { GoogleBar } from "./GoogleBar.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
 
 // 開催日時の選択と確定。最多の候補を初期選択にするが、確定は主催者が行う
-export function AdminPanel({ ev, token }: { ev: PublicEvent; token: string }) {
-  const router = useRouter();
+export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token: string; onConfirmed: () => void }) {
   const t = tally(ev);
   const best = bestSlotIds(t);
   const [selected, setSelected] = useState<string | null>(() => [...best][0] ?? null);
@@ -48,14 +46,14 @@ export function AdminPanel({ ev, token }: { ev: PublicEvent; token: string }) {
       return;
     }
     try {
-      const r = await fetch(`/api/admin/${token}/confirm`, {
+      const r = await fetch("/api/admin/confirm", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "x-admin-token": token },
         body: JSON.stringify({ slotId: slot.id }),
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? "確定できませんでした");
-      router.refresh();
+      onConfirmed();
     } catch (err) {
       setError((err as Error).message);
       setSubmitting(false);

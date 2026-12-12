@@ -18,7 +18,8 @@ async function errorOf(r: Response, fallback: string) {
   return (j as { error?: string }).error ?? fallback;
 }
 
-export function VoteForm({ ev }: { ev: PublicEvent }) {
+// mailEnabled が false（本番でメール送信が未設定）の場合、メールアドレスの入力欄を表示せず送信もしない
+export function VoteForm({ ev, mailEnabled }: { ev: PublicEvent; mailEnabled: boolean }) {
   const router = useRouter();
   const [creds, setCreds] = useState<Creds | null>(null);
   const [registeredName, setRegisteredName] = useState("");
@@ -132,7 +133,11 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
       const r = await fetch(`/api/events/${ev.id}/responses`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, available: available || sel.length > 0 ? sel : undefined }),
+        body: JSON.stringify({
+          name,
+          ...(mailEnabled ? { email } : {}),
+          available: available || sel.length > 0 ? sel : undefined,
+        }),
       });
       if (!r.ok) throw new Error(await errorOf(r, "登録できませんでした"));
       const j = (await r.json()) as { participantId: string; editToken: string };
@@ -161,11 +166,31 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
       const r = await fetch(`/api/events/${ev.id}/responses/${creds.participantId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "x-edit-token": creds.token },
-        body: JSON.stringify({ name, email }),
+        body: JSON.stringify(mailEnabled ? { name, email } : { name }),
       });
       if (!r.ok) throw new Error(await errorOf(r, "保存できませんでした"));
       setRegisteredName(name.trim());
       setProfileOpen(false);
+      router.refresh();
+    } catch (e) {
+      setFormError((e as Error).message);
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  async function removeOwn() {
+    if (!creds) return;
+    if (!window.confirm(`${registeredName} さんの回答を削除します。元に戻せません`)) return;
+    setFormError(null);
+    setBusyAction(true);
+    try {
+      const r = await fetch(`/api/events/${ev.id}/responses/${creds.participantId}`, {
+        method: "DELETE",
+        headers: { "x-edit-token": creds.token },
+      });
+      if (!r.ok) throw new Error(await errorOf(r, "削除できませんでした"));
+      startNew();
       router.refresh();
     } catch (e) {
       setFormError((e as Error).message);
@@ -269,20 +294,22 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
             </label>
             <input id="name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} autoComplete="name" />
           </div>
-          <div className="field">
-            <label className="label" htmlFor="email">
-              メールアドレス（任意）
-            </label>
-            <input
-              id="email"
-              type="email"
-              value={email}
-              maxLength={254}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-            />
-            <p className="hint">入力すると日程確定時に通知します。他の参加者には表示されません</p>
-          </div>
+          {mailEnabled && (
+            <div className="field">
+              <label className="label" htmlFor="email">
+                メールアドレス（任意）
+              </label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                maxLength={254}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+              />
+              <p className="hint">入力すると日程確定時に通知します。他の参加者には表示されません</p>
+            </div>
+          )}
           {formError && (
             <p className="error" role="alert">
               {formError}
@@ -306,10 +333,13 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
           </p>
           <div className="actions">
             <button type="button" className="link" onClick={() => setProfileOpen(true)}>
-              名前・メールアドレスを変更
+              {mailEnabled ? "名前・メールアドレスを変更" : "名前を変更"}
             </button>
             <button type="button" className="link" onClick={startNew}>
               別の人として回答
+            </button>
+            <button type="button" className="link" onClick={removeOwn} disabled={busyAction}>
+              自分の回答を削除
             </button>
           </div>
           <details>

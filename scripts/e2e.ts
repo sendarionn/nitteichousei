@@ -1,8 +1,10 @@
+// メール通知が無効な本番構成（npm start で RESEND 未設定）では MAIL_ENABLED=0 を指定する
 // 主催者1人・参加者4人で、作成→投票→編集→確定→ICSまでをAPI経由で検証する
 // 使い方: BASE_URL=http://localhost:3000 npm run e2e
 import assert from "node:assert/strict";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+const MAIL = process.env.MAIL_ENABLED !== "0";
 
 async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
   const r = await fetch(BASE + path, {
@@ -74,28 +76,31 @@ assert.equal((await call("GET", pa)).status, 403);
 assert.equal((await call("GET", pa, undefined, tb)).status, 403);
 assert.equal((await call("PUT", pa, { available: [s2] }, tb)).status, 403);
 const own = await call("GET", pa, undefined, { "x-edit-token": a.json.editToken });
-assert.equal(own.json.email, "sato@example.com");
+assert.equal(own.json.email, MAIL ? "sato@example.com" : null);
 assert.equal((await call("PUT", pa, { name: "佐藤花子" }, { "x-edit-token": a.json.editToken })).status, 200);
 const own2 = await call("GET", pa, undefined, { "x-edit-token": a.json.editToken });
 assert.equal(own2.json.name, "佐藤花子");
-assert.equal(own2.json.email, "sato@example.com");
+assert.equal(own2.json.email, MAIL ? "sato@example.com" : null);
 assert.deepEqual(own2.json.available.sort(), [s1, s3].sort());
 
 // 5. 管理API: 不正トークンは404、正しいトークンで集計取得
-assert.equal((await call("GET", `/api/admin/${"x".repeat(32)}`)).status, 404);
-const adm = await call("GET", `/api/admin/${adminToken}`);
+const adminH = (t: string) => ({ "x-admin-token": t });
+assert.equal((await call("GET", "/api/admin", undefined, adminH("x".repeat(32)))).status, 404);
+assert.equal((await call("GET", "/api/admin")).status, 404);
+const adm = await call("GET", "/api/admin", undefined, adminH(adminToken));
 assert.equal(adm.status, 200);
-assert.equal(adm.json.emailCount, 2);
+assert.equal(adm.json.emailCount, MAIL ? 2 : 0);
+assert.equal(adm.json.emailEnabled, MAIL);
 
 // 確定前のICSは取得できない
 assert.equal((await call("GET", `/api/events/${id}/ics`)).status, 404);
 
 // 6. 主催者が日程を確定（最多は s3）
-assert.equal((await call("POST", `/api/admin/${"y".repeat(32)}/confirm`, { slotId: s3 })).status, 404);
-const conf = await call("POST", `/api/admin/${adminToken}/confirm`, { slotId: s3 });
+assert.equal((await call("POST", "/api/admin/confirm", { slotId: s3 }, adminH("y".repeat(32)))).status, 404);
+const conf = await call("POST", "/api/admin/confirm", { slotId: s3 }, adminH(adminToken));
 assert.equal(conf.status, 200, conf.text);
-assert.deepEqual(conf.json.mail, { total: 2, failed: 0 });
-assert.equal((await call("POST", `/api/admin/${adminToken}/confirm`, { slotId: s1 })).status, 409);
+assert.deepEqual(conf.json.mail, MAIL ? { total: 2, failed: 0 } : { total: 0, failed: 0 });
+assert.equal((await call("POST", "/api/admin/confirm", { slotId: s1 }, adminH(adminToken))).status, 409);
 
 // 7. 確定後は投票・編集を受け付けない
 assert.equal((await reg({ name: "山田", available: [s1] })).status, 409);
@@ -118,4 +123,18 @@ const gs = await call("GET", "/api/google/status");
 console.log("google status", gs.json);
 assert.equal((await call("POST", "/api/google/freebusy", { timeMin: day(0, 0), timeMax: day(1, 0) })).status, 401);
 
-console.log(`OK 投票URL: ${BASE}/e/${id}  管理URL: ${BASE}/a/${adminToken}`);
+// 10. 過大な入力は 413
+const big = await call("POST", "/api/events", { title: "x", description: "a".repeat(40_000), durationMinutes: 60, timezone: "Asia/Tokyo", starts: [day(3, 1)] });
+assert.equal(big.status, 413);
+
+// 11. 削除: 参加者本人による回答の削除（他人のトークンは拒否）、主催者によるイベントの削除
+const pd = `/api/events/${id}/responses/${d.json.participantId}`;
+assert.equal((await call("DELETE", pd, undefined, { "x-edit-token": a.json.editToken })).status, 403);
+assert.equal((await call("DELETE", pd, undefined, { "x-edit-token": d.json.editToken })).status, 200);
+assert.equal((await call("GET", `/api/events/${id}`)).json.participants.length, 3);
+assert.equal((await call("DELETE", "/api/admin", undefined, adminH("z".repeat(32)))).status, 404);
+assert.equal((await call("DELETE", "/api/admin", undefined, adminH(adminToken))).status, 200);
+assert.equal((await call("GET", `/api/events/${id}`)).status, 404);
+assert.equal((await call("GET", "/api/admin", undefined, adminH(adminToken))).status, 404);
+
+console.log(`OK イベント ${id} の作成から削除まで完了`);

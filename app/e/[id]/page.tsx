@@ -3,9 +3,11 @@ import { notFound } from "next/navigation";
 import { CalendarLinks } from "@/components/CalendarLinks.tsx";
 import { ResultsTable } from "@/components/ResultsTable.tsx";
 import { TzNote } from "@/components/TzNote.tsx";
+import { OwnResponseDelete } from "@/components/OwnResponseDelete.tsx";
 import { VoteForm } from "@/components/VoteForm.tsx";
 import { calendarLinks, confirmedSlot } from "@/lib/confirmed.ts";
 import { getPublicEvent } from "@/lib/events.ts";
+import { emailEnabled } from "@/lib/mail.ts";
 import { appOrigin } from "@/lib/origin.ts";
 import { formatDuration, formatRangeLong } from "@/lib/time.ts";
 
@@ -15,7 +17,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const ev = await getPublicEvent((await params).id);
-  return { title: ev ? `${ev.title} - 日程調整` : "日程調整", robots: { index: false } };
+  return { title: ev ? `${ev.title} - 日程調整` : "日程調整", robots: { index: false, follow: false } };
 }
 
 export default async function EventPage({ params }: Props) {
@@ -41,11 +43,12 @@ export default async function EventPage({ params }: Props) {
             <h2>投票結果</h2>
             <p className="muted">投票は締め切られました</p>
             <ResultsTable ev={ev} />
+            <OwnResponseDelete eventId={ev.id} />
           </section>
         </>
       ) : (
         <>
-          <VoteForm ev={ev} />
+          <VoteForm ev={ev} mailEnabled={emailEnabled()} />
           <section>
             <h2>投票状況</h2>
             <ResultsTable ev={ev} />

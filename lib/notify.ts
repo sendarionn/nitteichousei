@@ -1,6 +1,6 @@
 import "server-only";
 import { calendarLinks, confirmedSlot } from "./confirmed.ts";
-import { sendMail } from "./mail.ts";
+import { emailEnabled, sendMail } from "./mail.ts";
 import { formatRangeLong } from "./time.ts";
 import type { PublicEvent } from "./types.ts";
 
@@ -24,6 +24,7 @@ export function confirmationMail(ev: PublicEvent, origin: string, name: string) 
 }
 
 export async function notifyConfirmed(ev: PublicEvent, origin: string, recipients: { name: string; email: string }[]) {
+  if (!emailEnabled()) return { total: 0, failed: 0 };
   const results = await Promise.all(
     recipients.map((r) => {
       const m = confirmationMail(ev, origin, r.name);
