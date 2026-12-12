@@ -19,8 +19,11 @@ export function AdminPanel({ ev, token }: { ev: PublicEvent; token: string }) {
   const [warning, setWarning] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const google = useGoogle();
+  // 一覧の「予定あり」は候補全体の期間、カレンダーは表示中の期間で取得する
   const range = useMemo(() => candidateRange(ev.slots), [ev.slots]);
   const busy = useBusy(google, range);
+  const [viewRange, setViewRange] = useState<{ min: Date; max: Date } | null>(null);
+  const viewBusy = useBusy(google, viewRange);
   const connected = google.status === "connected";
 
   async function confirm() {
@@ -67,14 +70,19 @@ export function AdminPanel({ ev, token }: { ev: PublicEvent; token: string }) {
         <WeekCalendar
           tz={ev.timezone}
           initialDate={new Date(ev.slots[0].start)}
-          busy={busy}
+          busy={viewBusy}
+          itemCountLabel="候補"
+          onRangeChange={(min, max) => setViewRange({ min, max })}
           items={ev.slots.map((s) => ({
             key: s.id,
             start: new Date(s.start),
             end: new Date(s.end),
             text: `${s.id === selected ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
-            sub: `${t[s.id]}人${isBusy(s, busy) ? "・予定あり" : ""}`,
-            tone: s.id === selected ? "selected" : best.has(s.id) ? "best" : "candidate",
+            sub: `${t[s.id]}人${isBusy(s, viewBusy) ? "・予定あり" : ""}`,
+            tone: s.id === selected ? "selected" : "candidate",
+            best: best.has(s.id),
+            pressed: s.id === selected,
+            ariaLabel: `${formatRange(new Date(s.start), new Date(s.end), ev.timezone)} 参加${t[s.id]}人${best.has(s.id) ? "、最多" : ""}`,
             onClick: () => setSelected(s.id),
           }))}
         />

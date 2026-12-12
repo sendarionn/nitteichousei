@@ -41,7 +41,7 @@ export function ResultsTable({ ev }: { ev: PublicEvent }) {
                   <th scope="row" className="sticky">
                     {isConfirmed && <span className="tag">確定</span>}
                     {isBest && <span aria-label="最多">★ </span>}
-                    {formatRange(new Date(s.start), new Date(s.end), ev.timezone)}
+                    <When text={formatRange(new Date(s.start), new Date(s.end), ev.timezone)} />
                   </th>
                   <td className="num">{t[s.id]}</td>
                   {ev.participants.map((p) => {
@@ -64,6 +64,17 @@ export function ResultsTable({ ev }: { ev: PublicEvent }) {
           </tbody>
         </table>
       </div>
+    </>
+  );
+}
+
+// 「12/15(火) 10:00–11:00」を日付と時刻に分け、狭い画面では2行で表示する
+function When({ text }: { text: string }) {
+  const i = text.indexOf(" ");
+  if (i < 0) return <>{text}</>;
+  return (
+    <>
+      <span className="when-date">{text.slice(0, i)}</span> <span className="when-time">{text.slice(i + 1)}</span>
     </>
   );
 }

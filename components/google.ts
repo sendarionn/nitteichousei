@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Busy } from "@/lib/types.ts";
 
 export type GoogleStatus = "loading" | "unconfigured" | "disconnected" | "connected";
@@ -66,22 +66,46 @@ export function useGoogle() {
 
 export type GoogleApi = ReturnType<typeof useGoogle>;
 
+const DAY = 86400_000;
+const MAX_RANGE = 60 * DAY; // FreeBusy API に送る期間の上限（サーバー側の上限は62日）
+
 // 表示中の期間の予定を取得する
+// - 取得済みの期間に収まる場合は再取得しない
+// - 前後に7日の余裕を持たせ、隣接する期間は取得範囲を広げて1回で取る
+// - 古いリクエストの応答で現在の表示を上書きしない
 export function useBusy(google: GoogleApi, range: { min: Date; max: Date } | null): Busy[] {
-  const [busy, setBusy] = useState<Busy[]>([]);
-  const key = range ? `${range.min.getTime()}-${range.max.getTime()}` : "";
+  const [data, setData] = useState<{ from: number; to: number; busy: Busy[] } | null>(null);
+  const dataRef = useRef(data);
+  dataRef.current = data;
+  const reqId = useRef(0);
   const { status, fetchBusy } = google;
+  const min = range?.min.getTime() ?? 0;
+  const max = range?.max.getTime() ?? 0;
+
   useEffect(() => {
-    if (status !== "connected" || !range) {
-      setBusy([]);
+    if (status !== "connected") {
+      reqId.current++;
+      setData(null);
       return;
     }
-    let alive = true;
-    fetchBusy(range.min, range.max).then((b) => alive && setBusy(b ?? []));
-    return () => {
-      alive = false;
-    };
+    if (!range) return;
+    const cur = dataRef.current;
+    if (cur && min >= cur.from && max <= cur.to) return;
+    let from = min - 7 * DAY;
+    let to = max + 7 * DAY;
+    if (to - from > MAX_RANGE) {
+      from = min;
+      to = Math.min(max, min + MAX_RANGE);
+    } else if (cur && Math.max(to, cur.to) - Math.min(from, cur.from) <= MAX_RANGE) {
+      from = Math.min(from, cur.from);
+      to = Math.max(to, cur.to);
+    }
+    const id = ++reqId.current;
+    fetchBusy(new Date(from), new Date(to)).then((b) => {
+      if (id === reqId.current && b) setData({ from, to, busy: b });
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, key, fetchBusy]);
-  return busy;
+  }, [status, min, max, fetchBusy]);
+
+  return data?.busy ?? [];
 }

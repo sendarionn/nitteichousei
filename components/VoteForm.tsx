@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatRange, formatTime } from "@/lib/time.ts";
 import type { PublicEvent } from "@/lib/types.ts";
-import { candidateRange, isBusy } from "./candidateRange.ts";
+import { isBusy } from "./candidateRange.ts";
 import { CopyField } from "./CopyField.tsx";
 import { clearCreds, editUrl, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
 import { useBusy, useGoogle } from "./google.ts";
@@ -32,7 +32,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
   const [profileOpen, setProfileOpen] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
   const google = useGoogle();
-  const range = useMemo(() => candidateRange(ev.slots), [ev.slots]);
+  const [range, setRange] = useState<{ min: Date; max: Date } | null>(null);
   const busy = useBusy(google, range);
 
   // 自動保存は1件ずつ順に送り、最後の選択内容が必ず保存されるようにする
@@ -220,6 +220,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
         initialDate={new Date(ev.slots[0].start)}
         busy={busy}
         itemCountLabel="候補"
+        onRangeChange={(min, max) => setRange({ min, max })}
         items={ev.slots.map((s) => {
           const on = selected.has(s.id);
           const count = others[s.id] + (on ? 1 : 0);
