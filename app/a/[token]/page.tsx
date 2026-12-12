@@ -29,7 +29,7 @@ export default async function AdminPage({ params, searchParams }: Props) {
       <h1>{ev.title}</h1>
       {ev.description && <p className="description">{ev.description}</p>}
       <p className="meta">
-        所要時間 {formatDuration(ev.durationMinutes)} ・ 回答 {ev.participants.length}人
+        所要時間 {formatDuration(ev.durationMinutes)}
       </p>
       <TzNote tz={ev.timezone} />
 

@@ -1,14 +1,15 @@
-export type AnswerValue = "yes" | "maybe" | "no";
-
-export const ANSWER_LABEL: Record<AnswerValue, string> = { yes: "○", maybe: "△", no: "×" };
-export const ANSWER_NAME: Record<AnswerValue, string> = { yes: "参加可", maybe: "未定", no: "参加不可" };
+// 回答は参加・不参加の2値
+// DBの answers.value は互換性のため 'yes' | 'maybe' | 'no' を許容し、'yes' 以外（旧データの△を含む）を不参加として扱う
+export type StoredAnswer = "yes" | "maybe" | "no";
 
 export type Slot = { id: string; start: string; end: string };
 
 export type PublicParticipant = {
   id: string;
   name: string;
-  answers: Record<string, AnswerValue>;
+  // 回答行が1件もない参加者は未回答（名前の登録のみ）
+  answered: boolean;
+  available: string[];
 };
 
 export type PublicEvent = {
@@ -25,26 +26,28 @@ export type PublicEvent = {
 
 export type Busy = { start: string; end: string };
 
-export type SlotTally = { yes: number; maybe: number; no: number };
+export function toParticipant(
+  p: { id: string; name: string },
+  rows: { slot_id: string; value: StoredAnswer }[],
+): PublicParticipant {
+  return {
+    id: p.id,
+    name: p.name,
+    answered: rows.length > 0,
+    available: rows.filter((r) => r.value === "yes").map((r) => r.slot_id),
+  };
+}
 
-export function tally(ev: Pick<PublicEvent, "slots" | "participants">): Record<string, SlotTally> {
-  const out: Record<string, SlotTally> = {};
-  for (const s of ev.slots) out[s.id] = { yes: 0, maybe: 0, no: 0 };
-  for (const p of ev.participants) {
-    for (const [slotId, v] of Object.entries(p.answers)) if (out[slotId]) out[slotId][v]++;
-  }
+// 候補ごとの参加人数
+export function tally(ev: Pick<PublicEvent, "slots" | "participants">): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const s of ev.slots) out[s.id] = 0;
+  for (const p of ev.participants) for (const id of p.available) if (id in out) out[id]++;
   return out;
 }
 
-// ○の数が最多の候補（○が0件のときはなし）。同数なら△の数で比較する
-export function bestSlotIds(t: Record<string, SlotTally>): Set<string> {
-  let best: SlotTally | null = null;
-  for (const v of Object.values(t)) {
-    if (v.yes === 0) continue;
-    if (!best || v.yes > best.yes || (v.yes === best.yes && v.maybe > best.maybe)) best = v;
-  }
-  const ids = new Set<string>();
-  if (!best) return ids;
-  for (const [id, v] of Object.entries(t)) if (v.yes === best.yes && v.maybe === best.maybe) ids.add(id);
-  return ids;
+// 参加人数が最多の候補（0人のときはなし）
+export function bestSlotIds(t: Record<string, number>): Set<string> {
+  const max = Math.max(0, ...Object.values(t));
+  return new Set(max > 0 ? Object.keys(t).filter((id) => t[id] === max) : []);
 }

@@ -18,7 +18,9 @@ export type CalItem = {
   start: Date;
   end: Date;
   text: string;
+  sub?: string;
   tone: "selected" | "candidate" | "best";
+  pressed?: boolean;
   onClick?: () => void;
   ariaLabel?: string;
 };
@@ -52,8 +54,9 @@ export function WeekCalendar(props: {
   busy?: Busy[];
   onCellClick?: (start: Date) => void;
   onRangeChange?: (min: Date, max: Date) => void;
+  itemCountLabel?: string;
 }) {
-  const { tz, items, busy = [], onCellClick, onRangeChange } = props;
+  const { tz, items, busy = [], onCellClick, onRangeChange, itemCountLabel } = props;
   const narrow = useNarrow();
   const days = narrow ? 3 : 7;
   const [anchor, setAnchor] = useState<CivilDate>(() => civilOf(props.initialDate ?? new Date(), tz));
@@ -97,13 +100,27 @@ export function WeekCalendar(props: {
         .map((it) => {
           const style = { top: px(it.start.getTime()), height: Math.max(px(it.end.getTime()) - px(it.start.getTime()), ROW) };
           const cls = `cal-item cal-${it.tone}`;
+          const body = (
+            <>
+              <span className="cal-item-text">{it.text}</span>
+              {it.sub && <span className="cal-item-sub">{it.sub}</span>}
+            </>
+          );
           return it.onClick ? (
-            <button key={it.key} type="button" className={cls} style={style} onClick={it.onClick} aria-label={it.ariaLabel}>
-              {it.text}
+            <button
+              key={it.key}
+              type="button"
+              className={cls}
+              style={style}
+              onClick={it.onClick}
+              aria-label={it.ariaLabel}
+              aria-pressed={it.pressed}
+            >
+              {body}
             </button>
           ) : (
             <div key={it.key} className={cls} style={style} aria-label={it.ariaLabel}>
-              {it.text}
+              {body}
             </div>
           );
         }),
@@ -123,6 +140,12 @@ export function WeekCalendar(props: {
           →
         </button>
         <span className="cal-month">{monthLabel}</span>
+        {itemCountLabel && items.length > 0 && (
+          <span className="cal-count">
+            この期間の{itemCountLabel} {items.filter((it) => it.start < rangeMax && it.end > rangeMin).length}件（全
+            {items.length}件）
+          </span>
+        )}
       </div>
       <div className="cal-scroll" ref={scrollRef}>
         <div className="cal-grid" style={{ gridTemplateColumns: `2.75rem repeat(${days}, minmax(0, 1fr))` }}>

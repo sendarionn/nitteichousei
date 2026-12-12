@@ -45,11 +45,11 @@ export default async function EventPage({ params }: Props) {
         </>
       ) : (
         <>
+          <VoteForm ev={ev} />
           <section>
             <h2>投票状況</h2>
             <ResultsTable ev={ev} />
           </section>
-          <VoteForm ev={ev} />
         </>
       )}
     </>

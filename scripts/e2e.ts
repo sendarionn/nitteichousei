@@ -1,4 +1,4 @@
-// 主催者1人・参加者3人で、作成→投票→編集→確定→ICSまでをAPI経由で検証する
+// 主催者1人・参加者4人で、作成→投票→編集→確定→ICSまでをAPI経由で検証する
 // 使い方: BASE_URL=http://localhost:3000 npm run e2e
 import assert from "node:assert/strict";
 
@@ -43,37 +43,43 @@ const [s1, s2, s3] = ev0.slots.map((s: any) => s.id);
 assert.equal(ev0.slots.length, 3);
 assert.equal(JSON.stringify(ev0).includes("admin"), false, "公開APIに管理情報が含まれない");
 
-// 2. 参加者3人が投票
-const vote = (name: string, email: string, a: string[]) =>
-  call("POST", `/api/events/${id}/responses`, { name, email, answers: { [s1]: a[0], [s2]: a[1], [s3]: a[2] } });
-const a = await vote("佐藤", "sato@example.com", ["yes", "no", "yes"]);
-const b = await vote("鈴木", "", ["maybe", "yes", "yes"]);
-const c = await vote("高橋", "takahashi@example.com", ["no", "yes", "no"]);
-for (const r of [a, b, c]) assert.equal(r.status, 201, r.text);
+// 2. 参加者4人が登録・投票（佐藤は選択してから登録、高橋は名前のみで未回答、田中は全候補不参加）
+const reg = (body: unknown) => call("POST", `/api/events/${id}/responses`, body);
+const a = await reg({ name: "佐藤", email: "sato@example.com", available: [s1, s3] });
+const b = await reg({ name: "鈴木", email: "" });
+const c = await reg({ name: "高橋", email: "takahashi@example.com" });
+const d = await reg({ name: "田中", available: [] });
+for (const r of [a, b, c, d]) assert.equal(r.status, 201, r.text);
+assert.equal((await reg({ name: "" })).status, 400);
+assert.equal((await reg({ name: "x", available: ["unknown"] })).status, 400);
 
-// 未回答の候補がある投票は拒否
-assert.equal((await call("POST", `/api/events/${id}/responses`, { name: "x", answers: { [s1]: "yes" } })).status, 400);
+// 鈴木は登録後にクリックごとに自動保存（最後の状態が残る）
+const pb = `/api/events/${id}/responses/${b.json.participantId}`;
+const tb = { "x-edit-token": b.json.editToken };
+for (const av of [[s2], [s2, s3], [s3]]) assert.equal((await call("PUT", pb, { available: av }, tb)).status, 200);
 
-// 3. 公開APIにメールアドレスが出ない
+// 3. 公開APIにメールアドレスが出ず、未回答と全候補不参加が区別される
 const pub = await call("GET", `/api/events/${id}`);
 assert.equal(pub.text.includes("example.com"), false);
-assert.equal(pub.json.participants.length, 3);
+const byName = Object.fromEntries(pub.json.participants.map((p: any) => [p.name, p]));
+assert.deepEqual(byName["佐藤"].available.sort(), [s1, s3].sort());
+assert.deepEqual(byName["鈴木"].available, [s3]);
+assert.equal(byName["高橋"].answered, false);
+assert.equal(byName["田中"].answered, true);
+assert.deepEqual(byName["田中"].available, []);
 
-// 4. 回答の編集: トークンなし・他人のトークンは拒否
+// 4. 回答の編集: トークンなし・他人のトークンは拒否、名前だけの変更で回答は維持
 const pa = `/api/events/${id}/responses/${a.json.participantId}`;
 assert.equal((await call("GET", pa)).status, 403);
-assert.equal((await call("GET", pa, undefined, { "x-edit-token": b.json.editToken })).status, 403);
+assert.equal((await call("GET", pa, undefined, tb)).status, 403);
+assert.equal((await call("PUT", pa, { available: [s2] }, tb)).status, 403);
 const own = await call("GET", pa, undefined, { "x-edit-token": a.json.editToken });
 assert.equal(own.json.email, "sato@example.com");
-const upd = await call(
-  "PUT",
-  pa,
-  { name: "佐藤", email: "sato@example.com", answers: { [s1]: "yes", [s2]: "maybe", [s3]: "yes" } },
-  { "x-edit-token": a.json.editToken },
-);
-assert.equal(upd.status, 200, upd.text);
-const ev1 = (await call("GET", `/api/events/${id}`)).json;
-assert.equal(ev1.participants.find((p: any) => p.id === a.json.participantId).answers[s2], "maybe");
+assert.equal((await call("PUT", pa, { name: "佐藤花子" }, { "x-edit-token": a.json.editToken })).status, 200);
+const own2 = await call("GET", pa, undefined, { "x-edit-token": a.json.editToken });
+assert.equal(own2.json.name, "佐藤花子");
+assert.equal(own2.json.email, "sato@example.com");
+assert.deepEqual(own2.json.available.sort(), [s1, s3].sort());
 
 // 5. 管理API: 不正トークンは404、正しいトークンで集計取得
 assert.equal((await call("GET", `/api/admin/${"x".repeat(32)}`)).status, 404);
@@ -84,7 +90,7 @@ assert.equal(adm.json.emailCount, 2);
 // 確定前のICSは取得できない
 assert.equal((await call("GET", `/api/events/${id}/ics`)).status, 404);
 
-// 6. 主催者が日程を確定（最多の s3 ではなく任意の候補も選べるが、ここでは s3）
+// 6. 主催者が日程を確定（最多は s3）
 assert.equal((await call("POST", `/api/admin/${"y".repeat(32)}/confirm`, { slotId: s3 })).status, 404);
 const conf = await call("POST", `/api/admin/${adminToken}/confirm`, { slotId: s3 });
 assert.equal(conf.status, 200, conf.text);
@@ -92,11 +98,8 @@ assert.deepEqual(conf.json.mail, { total: 2, failed: 0 });
 assert.equal((await call("POST", `/api/admin/${adminToken}/confirm`, { slotId: s1 })).status, 409);
 
 // 7. 確定後は投票・編集を受け付けない
-assert.equal((await vote("田中", "", ["yes", "yes", "yes"])).status, 409);
-assert.equal(
-  (await call("PUT", pa, { name: "佐藤", answers: { [s1]: "no", [s2]: "no", [s3]: "no" } }, { "x-edit-token": a.json.editToken })).status,
-  409,
-);
+assert.equal((await reg({ name: "山田", available: [s1] })).status, 409);
+assert.equal((await call("PUT", pa, { available: [] }, { "x-edit-token": a.json.editToken })).status, 409);
 
 // 8. 確定ページとICS
 const ics = await call("GET", `/api/events/${id}/ics`);

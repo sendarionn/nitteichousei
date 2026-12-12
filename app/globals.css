@@ -108,7 +108,8 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 
 /* 週カレンダー */
 .cal { border: 1px solid var(--line); border-radius: var(--radius); margin: 8px 0 16px; }
-.cal-nav { display: flex; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line); }
+.cal-nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line); }
+.cal-nav > * { white-space: nowrap; }
 .cal-nav .secondary { padding: 6px 12px; min-height: 36px; }
 .cal-month { margin-left: 8px; font-weight: 600; }
 .cal-scroll { max-height: 480px; overflow-y: auto; }
@@ -158,20 +159,25 @@ button.cal-cell:disabled { background: var(--subtle); opacity: 1; }
   left: 3px;
   right: 3px;
   z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
   border-radius: 4px;
+  font: inherit;
   font-size: 0.72rem;
   line-height: 1.3;
   padding: 2px 4px;
   overflow: hidden;
   text-align: left;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  font: inherit;
-  font-size: 0.72rem;
 }
-.cal-selected { background: var(--accent); color: #fff; border: 1px solid var(--accent); font-weight: 600; }
-.cal-candidate { background: var(--bg); color: var(--accent); border: 2px solid var(--accent); }
-.cal-best { background: var(--accent-weak); color: var(--fg); border: 2px dashed var(--accent); font-weight: 600; }
+.cal-item-text, .cal-item-sub { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cal-item-sub { font-weight: 400; }
+button.cal-item { cursor: pointer; }
+.cal-selected { background: var(--accent); color: #fff; border: 1px solid var(--accent); font-weight: 700; }
+.cal-candidate { background: #f3f6fc; color: #5b7299; border: 1px solid #c8d4ea; }
+button.cal-candidate:hover { border-color: var(--accent); color: var(--accent); }
+.cal-best { background: #f3f6fc; color: var(--fg); border: 2px dashed var(--accent); font-weight: 600; }
+.cal-count { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
 
 /* 選択中の候補 */
 .slot-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
@@ -197,27 +203,14 @@ button.cal-cell:disabled { background: var(--subtle); opacity: 1; }
 .results .mark-no, .results .mark-none { color: var(--muted); }
 .results tr.best th, .results tr.best td { background: var(--accent-weak); font-weight: 700; }
 
-/* 回答 */
-.answers { border: 0; padding: 0; margin: 0 0 24px; }
-.answer-row {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
-}
-.answer-buttons { display: flex; gap: 6px; flex-shrink: 0; }
-.answer-btn {
-  width: 48px;
-  height: 44px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--bg);
-  color: var(--muted);
-  font-size: 1.1rem;
-}
-.answer-btn.on { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+/* 投票 */
+.vote-status { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; min-height: 32px; margin: 0 0 24px; font-size: 0.9rem; }
+.vote-status [role="status"] { margin-right: auto; }
+.me { margin: 0 0 24px; }
+.me p { margin: 0 0 4px; }
+.me details { margin-top: 12px; font-size: 0.9rem; }
+.me summary { cursor: pointer; color: var(--muted); margin-bottom: 8px; }
+.results .sub { display: block; font-size: 0.7rem; font-weight: 400; color: var(--muted); }
 
 /* 確定 */
 .confirm-list { border: 0; padding: 0; margin: 0 0 16px; }
@@ -249,7 +242,6 @@ button.cal-cell:disabled { background: var(--subtle); opacity: 1; }
 
 @media (max-width: 640px) {
   main { padding: 4px 16px 64px; }
-  .answer-row { flex-direction: column; align-items: stretch; }
-  .answer-buttons .answer-btn { flex: 1; }
+  .cal-count { flex-basis: 100%; margin-left: 0; }
   .copy { flex-direction: column; }
 }

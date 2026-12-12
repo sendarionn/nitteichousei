@@ -1,5 +1,4 @@
 import { isValidTimeZone } from "./time.ts";
-import type { AnswerValue } from "./types.ts";
 
 export class InputError extends Error {}
 
@@ -46,26 +45,35 @@ export function parseNewEvent(body: unknown, now = new Date()): NewEventInput {
   return { title, description, durationMinutes, timezone: b.timezone, starts };
 }
 
-export type ResponseInput = {
-  name: string;
-  email: string | null;
-  answers: Record<string, AnswerValue>;
+// 参加者の登録・更新
+// - name / email: 省略時は変更しない（登録時は name 必須）
+// - available: 参加する候補IDの配列。省略時は回答を変更しない。[] は全候補に不参加
+export type ParticipantInput = {
+  name?: string;
+  email?: string | null;
+  available?: string[];
 };
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export function parseResponse(body: unknown, slotIds: string[]): ResponseInput {
+export function parseParticipant(body: unknown, slotIds: string[], creating: boolean): ParticipantInput {
   const b = (body ?? {}) as Record<string, unknown>;
-  const name = str(b.name, "名前", 50, true);
-  const emailRaw = str(b.email, "メールアドレス", 254, false);
-  if (emailRaw && !EMAIL_RE.test(emailRaw)) throw new InputError("メールアドレスの形式が正しくありません");
-  const a = (b.answers ?? {}) as Record<string, unknown>;
-  if (typeof a !== "object" || Array.isArray(a)) throw new InputError("回答が不正です");
-  const answers: Record<string, AnswerValue> = {};
-  for (const id of slotIds) {
-    const v = a[id];
-    if (v !== "yes" && v !== "maybe" && v !== "no") throw new InputError("すべての候補日時に回答してください");
-    answers[id] = v;
+  const out: ParticipantInput = {};
+  if (creating || "name" in b) out.name = str(b.name, "名前", 50, true);
+  if (creating || "email" in b) {
+    const e = str(b.email, "メールアドレス", 254, false);
+    if (e && !EMAIL_RE.test(e)) throw new InputError("メールアドレスの形式が正しくありません");
+    out.email = e || null;
   }
-  return { name, email: emailRaw || null, answers };
+  if ("available" in b && b.available !== undefined) {
+    if (!Array.isArray(b.available)) throw new InputError("回答が不正です");
+    const valid = new Set(slotIds);
+    const ids = new Set<string>();
+    for (const id of b.available) {
+      if (typeof id !== "string" || !valid.has(id)) throw new InputError("候補日時が不正です");
+      ids.add(id);
+    }
+    out.available = [...ids];
+  }
+  return out;
 }

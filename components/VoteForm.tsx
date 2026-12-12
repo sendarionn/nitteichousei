@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatRange, formatTime } from "@/lib/time.ts";
-import { ANSWER_LABEL, ANSWER_NAME, type AnswerValue, type PublicEvent } from "@/lib/types.ts";
+import type { PublicEvent } from "@/lib/types.ts";
 import { candidateRange, isBusy } from "./candidateRange.ts";
 import { CopyField } from "./CopyField.tsx";
 import { clearCreds, editUrl, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
@@ -11,21 +11,80 @@ import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
 
-const VALUES: AnswerValue[] = ["yes", "maybe", "no"];
+type SaveState = "idle" | "saving" | "saved" | "error";
+
+async function errorOf(r: Response, fallback: string) {
+  const j = await r.json().catch(() => ({}));
+  return (j as { error?: string }).error ?? fallback;
+}
 
 export function VoteForm({ ev }: { ev: PublicEvent }) {
   const router = useRouter();
   const [creds, setCreds] = useState<Creds | null>(null);
+  const [registeredName, setRegisteredName] = useState("");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
-  const [answers, setAnswers] = useState<Record<string, AnswerValue>>({});
-  const [error, setError] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
-  const [submitting, setSubmitting] = useState(false);
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [answered, setAnswered] = useState(false);
+  const [save, setSave] = useState<SaveState>("idle");
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [busyAction, setBusyAction] = useState(false);
   const google = useGoogle();
   const range = useMemo(() => candidateRange(ev.slots), [ev.slots]);
   const busy = useBusy(google, range);
-  const connected = google.status === "connected";
+
+  // 自動保存は1件ずつ順に送り、最後の選択内容が必ず保存されるようにする
+  const credsRef = useRef<Creds | null>(null);
+  const pending = useRef<string[] | null>(null);
+  const inflight = useRef(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  credsRef.current = creds;
+
+  const flush = useCallback(async () => {
+    const c = credsRef.current;
+    if (inflight.current || !pending.current || !c) return;
+    const available = pending.current;
+    pending.current = null;
+    inflight.current = true;
+    setSave("saving");
+    try {
+      const r = await fetch(`/api/events/${ev.id}/responses/${c.participantId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-edit-token": c.token },
+        body: JSON.stringify({ available }),
+      });
+      if (!r.ok) {
+        // 確定済み（409）の場合だけ理由を表示する
+        if (r.status === 409) {
+          router.refresh();
+          throw new Error(await errorOf(r, "保存できませんでした"));
+        }
+        throw new Error("保存できませんでした");
+      }
+      setAnswered(true);
+      if (!pending.current) {
+        setSave("saved");
+        setSaveError(null);
+        router.refresh();
+      }
+    } catch (e) {
+      pending.current ??= available;
+      setSave("error");
+      setSaveError(e instanceof TypeError ? "保存できませんでした" : (e as Error).message);
+      inflight.current = false;
+      return;
+    }
+    inflight.current = false;
+    if (pending.current) void flush();
+  }, [ev.id, router]);
+
+  function queueSave(available: string[]) {
+    pending.current = available;
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => void flush(), 300);
+  }
 
   useEffect(() => {
     const fromHash = takeCredsFromHash();
@@ -36,155 +95,231 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
       .then(async (r) => {
         if (!r.ok) {
           clearCreds(ev.id);
-          if (fromHash) setError("編集用URLが正しくありません");
+          if (fromHash) setFormError("編集用URLが正しくありません");
           return;
         }
-        const j = (await r.json()) as { name: string; email: string | null; answers: Record<string, AnswerValue> };
+        const j = (await r.json()) as { name: string; email: string | null; answered: boolean; available: string[] };
         setCreds(c);
+        setRegisteredName(j.name);
         setName(j.name);
         setEmail(j.email ?? "");
-        setAnswers(j.answers);
+        setSelected(new Set(j.available));
+        setAnswered(j.answered);
       })
       .catch(() => undefined);
   }, [ev.id]);
 
-  function startNew() {
-    clearCreds(ev.id);
-    setCreds(null);
-    setName("");
-    setEmail("");
-    setAnswers({});
-    setSaved(false);
+  function toggle(slotId: string) {
+    const next = new Set(selected);
+    if (next.has(slotId)) next.delete(slotId);
+    else next.add(slotId);
+    setSelected(next);
+    if (creds) queueSave([...next]);
   }
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setSaved(false);
-    if (!name.trim()) return setError("名前を入力してください");
-    if (ev.slots.some((s) => !answers[s.id])) return setError("すべての候補日時に回答してください");
-    setSubmitting(true);
+  function declineAll() {
+    setSelected(new Set());
+    if (creds) queueSave([]);
+    else void register([]);
+  }
+
+  async function register(available?: string[]) {
+    setFormError(null);
+    if (!name.trim()) return setFormError("名前を入力してください");
+    setBusyAction(true);
     try {
-      const body = JSON.stringify({ name, email, answers });
-      const headers: Record<string, string> = { "Content-Type": "application/json" };
-      let r: Response;
-      if (creds) {
-        r = await fetch(`/api/events/${ev.id}/responses/${creds.participantId}`, {
-          method: "PUT",
-          headers: { ...headers, "x-edit-token": creds.token },
-          body,
-        });
-      } else {
-        r = await fetch(`/api/events/${ev.id}/responses`, { method: "POST", headers, body });
+      const sel = available ?? [...selected];
+      const r = await fetch(`/api/events/${ev.id}/responses`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, email, available: available || sel.length > 0 ? sel : undefined }),
+      });
+      if (!r.ok) throw new Error(await errorOf(r, "登録できませんでした"));
+      const j = (await r.json()) as { participantId: string; editToken: string };
+      const c = { participantId: j.participantId, token: j.editToken };
+      saveCreds(ev.id, c);
+      setCreds(c);
+      setRegisteredName(name.trim());
+      if (available || sel.length > 0) {
+        setAnswered(true);
+        setSave("saved");
       }
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.error ?? "保存できませんでした");
-      if (!creds) {
-        const c = { participantId: j.participantId, token: j.editToken };
-        saveCreds(ev.id, c);
-        setCreds(c);
-      }
-      setSaved(true);
       router.refresh();
-    } catch (err) {
-      setError((err as Error).message);
+    } catch (e) {
+      setFormError((e as Error).message);
     } finally {
-      setSubmitting(false);
+      setBusyAction(false);
     }
   }
 
+  async function updateProfile() {
+    if (!creds) return;
+    setFormError(null);
+    if (!name.trim()) return setFormError("名前を入力してください");
+    setBusyAction(true);
+    try {
+      const r = await fetch(`/api/events/${ev.id}/responses/${creds.participantId}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json", "x-edit-token": creds.token },
+        body: JSON.stringify({ name, email }),
+      });
+      if (!r.ok) throw new Error(await errorOf(r, "保存できませんでした"));
+      setRegisteredName(name.trim());
+      setProfileOpen(false);
+      router.refresh();
+    } catch (e) {
+      setFormError((e as Error).message);
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  function startNew() {
+    if (timer.current) clearTimeout(timer.current);
+    pending.current = null;
+    clearCreds(ev.id);
+    setCreds(null);
+    setRegisteredName("");
+    setName("");
+    setEmail("");
+    setSelected(new Set());
+    setAnswered(false);
+    setSave("idle");
+    setProfileOpen(false);
+  }
+
+  // 参加人数は、自分以外の保存済み回答＋自分の現在の選択
+  const others = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const s of ev.slots) out[s.id] = 0;
+    for (const p of ev.participants) {
+      if (p.id === creds?.participantId) continue;
+      for (const id of p.available) if (id in out) out[id]++;
+    }
+    return out;
+  }, [ev, creds]);
+
+  const connected = google.status === "connected";
+  const status = (() => {
+    if (save === "saving") return "保存中…";
+    if (save === "error") return saveError ?? "保存できませんでした";
+    if (!creds) return selected.size > 0 ? `${selected.size}件選択中。名前を登録すると保存されます` : null;
+    if (answered && selected.size === 0) return "全候補に不参加で回答済み";
+    if (save === "saved") return `保存しました（参加 ${selected.size}件）`;
+    if (!answered) return "未回答";
+    return `参加 ${selected.size}件`;
+  })();
+
   return (
     <section>
-      <h2>{creds ? "回答を編集" : "回答する"}</h2>
+      <h2>参加できる日時を選択</h2>
+      <p className="hint">候補日時をクリックすると参加、もう一度クリックで取り消し</p>
       <GoogleBar google={google} label="Googleカレンダーの予定と重ねて表示" />
-      {connected && (
-        <WeekCalendar
-          tz={ev.timezone}
-          initialDate={new Date(ev.slots[0].start)}
-          busy={busy}
-          items={ev.slots.map((s) => ({
+      <WeekCalendar
+        tz={ev.timezone}
+        initialDate={new Date(ev.slots[0].start)}
+        busy={busy}
+        itemCountLabel="候補"
+        items={ev.slots.map((s) => {
+          const on = selected.has(s.id);
+          const count = others[s.id] + (on ? 1 : 0);
+          const conflict = connected && isBusy(s, busy);
+          const when = formatRange(new Date(s.start), new Date(s.end), ev.timezone);
+          return {
             key: s.id,
             start: new Date(s.start),
             end: new Date(s.end),
-            text: `${answers[s.id] ? ANSWER_LABEL[answers[s.id]] : "候補"} ${formatTime(new Date(s.start), ev.timezone)}`,
-            tone: "candidate",
-          }))}
-        />
-      )}
-      <form onSubmit={submit} noValidate>
-        <div className="field">
-          <label className="label" htmlFor="name">
-            名前
-          </label>
-          <input id="name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-        </div>
-        <div className="field">
-          <label className="label" htmlFor="email">
-            メールアドレス（任意）
-          </label>
-          <input
-            id="email"
-            type="email"
-            value={email}
-            maxLength={254}
-            onChange={(e) => setEmail(e.target.value)}
-            autoComplete="email"
-          />
-          <p className="hint">入力すると日程確定時に通知します。他の参加者には表示されません</p>
-        </div>
-        <fieldset className="answers">
-          <legend className="label">各候補日時の回答</legend>
-          {ev.slots.map((s) => {
-            const when = formatRange(new Date(s.start), new Date(s.end), ev.timezone);
-            return (
-              <div key={s.id} className="answer-row" role="radiogroup" aria-label={when}>
-                <span className="answer-when">
-                  {when}
-                  {connected && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
-                </span>
-                <span className="answer-buttons">
-                  {VALUES.map((v) => (
-                    <button
-                      key={v}
-                      type="button"
-                      role="radio"
-                      aria-checked={answers[s.id] === v}
-                      aria-label={ANSWER_NAME[v]}
-                      className={`answer-btn${answers[s.id] === v ? " on" : ""}`}
-                      onClick={() => setAnswers({ ...answers, [s.id]: v })}
-                    >
-                      {ANSWER_LABEL[v]}
-                    </button>
-                  ))}
-                </span>
-              </div>
-            );
-          })}
-        </fieldset>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="actions">
-          <button type="submit" className="primary" disabled={submitting}>
-            {submitting ? "保存中…" : creds ? "回答を更新" : "回答を送信"}
+            text: `${on ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
+            sub: `${count}人${conflict ? "・予定あり" : ""}`,
+            tone: on ? "selected" : "candidate",
+            pressed: on,
+            onClick: () => toggle(s.id),
+            ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${conflict ? "、予定あり" : ""}`,
+          };
+        })}
+      />
+
+      <div className="vote-status">
+        <span role="status" className={save === "error" ? "error" : undefined}>
+          {status}
+        </span>
+        {save === "error" && (
+          <button type="button" className="link" onClick={() => void flush()}>
+            再試行
           </button>
-          {creds && (
+        )}
+        <button type="button" className="link" onClick={declineAll} disabled={busyAction}>
+          参加できる日がない
+        </button>
+      </div>
+
+      {!creds || profileOpen ? (
+        <form
+          className="register"
+          noValidate
+          onSubmit={(e) => {
+            e.preventDefault();
+            void (creds ? updateProfile() : register());
+          }}
+        >
+          <div className="field">
+            <label className="label" htmlFor="name">
+              名前
+            </label>
+            <input id="name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+          </div>
+          <div className="field">
+            <label className="label" htmlFor="email">
+              メールアドレス（任意）
+            </label>
+            <input
+              id="email"
+              type="email"
+              value={email}
+              maxLength={254}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+            />
+            <p className="hint">入力すると日程確定時に通知します。他の参加者には表示されません</p>
+          </div>
+          {formError && (
+            <p className="error" role="alert">
+              {formError}
+            </p>
+          )}
+          <div className="actions">
+            <button type="submit" className="primary" disabled={busyAction}>
+              {creds ? "変更を保存" : "登録して保存"}
+            </button>
+            {creds && (
+              <button type="button" className="link" onClick={() => setProfileOpen(false)}>
+                キャンセル
+              </button>
+            )}
+          </div>
+        </form>
+      ) : (
+        <div className="me">
+          <p>
+            <strong>{registeredName}</strong> さんとして回答中
+          </p>
+          <div className="actions">
+            <button type="button" className="link" onClick={() => setProfileOpen(true)}>
+              名前・メールアドレスを変更
+            </button>
             <button type="button" className="link" onClick={startNew}>
               別の人として回答
             </button>
+          </div>
+          <details>
+            <summary>別の端末で編集する</summary>
+            <CopyField label="回答の編集用URL" value={editUrl(ev.id, creds)} />
+          </details>
+          {formError && (
+            <p className="error" role="alert">
+              {formError}
+            </p>
           )}
-        </div>
-      </form>
-      {saved && creds && (
-        <div className="done" role="status">
-          <p>回答を保存しました</p>
-          <CopyField
-            label="回答の編集用URL"
-            value={editUrl(ev.id, creds)}
-            note="このブラウザでは自動で編集できます。別の端末から編集する場合に使います"
-          />
         </div>
       )}
     </section>

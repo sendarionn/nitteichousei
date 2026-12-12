@@ -1,8 +1,8 @@
 import "server-only";
 import { db, type Query } from "./db.ts";
 import { hashToken, newEventId, newRowId, newSecretToken, tokenMatches } from "./tokens.ts";
-import type { AnswerValue, PublicEvent } from "./types.ts";
-import type { NewEventInput, ResponseInput } from "./validate.ts";
+import { toParticipant, type PublicEvent, type StoredAnswer } from "./types.ts";
+import type { NewEventInput, ParticipantInput } from "./validate.ts";
 
 export class NotFoundError extends Error {}
 export class ConflictError extends Error {}
@@ -52,15 +52,16 @@ async function loadEvent(q: Query, row: EventRow): Promise<PublicEvent> {
     `select id, name from participants where event_id = $1 order by created_at, id`,
     [row.id],
   );
-  const answers = await q<{ participant_id: string; slot_id: string; value: AnswerValue }>(
+  const answers = await q<{ participant_id: string; slot_id: string; value: StoredAnswer }>(
     `select a.participant_id, a.slot_id, a.value from answers a
      join participants p on p.id = a.participant_id where p.event_id = $1`,
     [row.id],
   );
-  const byP = new Map(participants.map((p) => [p.id, { id: p.id, name: p.name, answers: {} as Record<string, AnswerValue> }]));
+  const rowsByP = new Map<string, { slot_id: string; value: StoredAnswer }[]>();
   for (const a of answers) {
-    const p = byP.get(a.participant_id);
-    if (p) p.answers[a.slot_id] = a.value;
+    const list = rowsByP.get(a.participant_id) ?? [];
+    list.push(a);
+    rowsByP.set(a.participant_id, list);
   }
   return {
     id: row.id,
@@ -71,7 +72,7 @@ async function loadEvent(q: Query, row: EventRow): Promise<PublicEvent> {
     status: row.status,
     confirmedSlotId: row.confirmed_slot_id,
     slots: slots.map((s) => ({ id: s.id, start: iso(s.start_at), end: iso(s.end_at) })),
-    participants: [...byP.values()],
+    participants: participants.map((p) => toParticipant(p, rowsByP.get(p.id) ?? [])),
   };
 }
 
@@ -108,10 +109,16 @@ async function lockOpenEvent(q: Query, eventId: string) {
   if (ev.status !== "open") throw new ConflictError("日程が確定したため、回答を受け付けていません");
 }
 
-async function writeAnswers(q: Query, participantId: string, answers: Record<string, AnswerValue>) {
+// 回答を全候補分（参加は yes、それ以外は no）で書き直す。行があることが「回答済み」を表す
+async function writeAvailability(q: Query, eventId: string, participantId: string, available: string[]) {
+  const yes = new Set(available);
   await q(`delete from answers where participant_id = $1`, [participantId]);
-  for (const [slotId, value] of Object.entries(answers)) {
-    await q(`insert into answers (participant_id, slot_id, value) values ($1, $2, $3)`, [participantId, slotId, value]);
+  for (const slotId of await slotIdsOf(q, eventId)) {
+    await q(`insert into answers (participant_id, slot_id, value) values ($1, $2, $3)`, [
+      participantId,
+      slotId,
+      yes.has(slotId) ? "yes" : "no",
+    ]);
   }
 }
 
@@ -119,7 +126,7 @@ export async function getSlotIds(eventId: string): Promise<string[]> {
   return slotIdsOf((await db()).query, eventId);
 }
 
-export async function addResponse(eventId: string, input: ResponseInput) {
+export async function addParticipant(eventId: string, input: ParticipantInput) {
   const id = newRowId();
   const editToken = newSecretToken();
   const d = await db();
@@ -127,9 +134,9 @@ export async function addResponse(eventId: string, input: ResponseInput) {
     await lockOpenEvent(q, eventId);
     await q(
       `insert into participants (id, event_id, name, email, edit_token_hash) values ($1, $2, $3, $4, $5)`,
-      [id, eventId, input.name, input.email, hashToken(editToken)],
+      [id, eventId, input.name, input.email ?? null, hashToken(editToken)],
     );
-    await writeAnswers(q, id, input.answers);
+    if (input.available) await writeAvailability(q, eventId, id, input.available);
   });
   return { participantId: id, editToken };
 }
@@ -144,27 +151,26 @@ async function authParticipant(q: Query, eventId: string, participantId: string,
   return p;
 }
 
-export async function getOwnResponse(eventId: string, participantId: string, token: string) {
+export async function getOwnParticipant(eventId: string, participantId: string, token: string) {
   const d = await db();
   const p = await authParticipant(d.query, eventId, participantId, token);
-  const rows = await d.query<{ slot_id: string; value: AnswerValue }>(
+  const rows = await d.query<{ slot_id: string; value: StoredAnswer }>(
     `select slot_id, value from answers where participant_id = $1`,
     [p.id],
   );
-  return { name: p.name, email: p.email, answers: Object.fromEntries(rows.map((r) => [r.slot_id, r.value])) };
+  const { answered, available } = toParticipant(p, rows);
+  return { name: p.name, email: p.email, answered, available };
 }
 
-export async function updateResponse(eventId: string, participantId: string, token: string, input: ResponseInput) {
+export async function updateParticipant(eventId: string, participantId: string, token: string, input: ParticipantInput) {
   const d = await db();
   await d.tx(async (q) => {
     await lockOpenEvent(q, eventId);
     await authParticipant(q, eventId, participantId, token);
-    await q(`update participants set name = $1, email = $2, updated_at = now() where id = $3`, [
-      input.name,
-      input.email,
-      participantId,
-    ]);
-    await writeAnswers(q, participantId, input.answers);
+    if (input.name !== undefined) await q(`update participants set name = $1 where id = $2`, [input.name, participantId]);
+    if (input.email !== undefined) await q(`update participants set email = $1 where id = $2`, [input.email, participantId]);
+    if (input.available) await writeAvailability(q, eventId, participantId, input.available);
+    await q(`update participants set updated_at = now() where id = $1`, [participantId]);
   });
 }
 

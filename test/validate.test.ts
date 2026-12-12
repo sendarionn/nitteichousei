@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bestSlotIds, tally } from "../lib/types.ts";
-import { InputError, parseNewEvent, parseResponse } from "../lib/validate.ts";
+import { bestSlotIds, tally, toParticipant } from "../lib/types.ts";
+import { InputError, parseNewEvent, parseParticipant } from "../lib/validate.ts";
 
 const now = new Date("2026-12-13T00:00:00Z");
 
@@ -23,28 +23,42 @@ test("イベント作成の入力検証", () => {
   assert.throws(() => parseNewEvent({ title: "a", durationMinutes: 60, timezone: "Asia/Tokyo", starts: ["2026-01-01T00:00:00Z"] }, now), InputError);
 });
 
-test("回答の入力検証: 全候補への回答が必要、余分なキーは無視", () => {
-  const r = parseResponse({ name: "A", email: "", answers: { s1: "yes", s2: "no", x: "yes" } }, ["s1", "s2"]);
-  assert.deepEqual(r, { name: "A", email: null, answers: { s1: "yes", s2: "no" } });
-  assert.throws(() => parseResponse({ name: "A", answers: { s1: "yes" } }, ["s1", "s2"]), InputError);
-  assert.throws(() => parseResponse({ name: "A", email: "bad", answers: { s1: "yes" } }, ["s1"]), InputError);
+test("参加者の登録: 名前必須、available 省略は未回答", () => {
+  assert.deepEqual(parseParticipant({ name: "A", email: "" }, ["s1"], true), { name: "A", email: null });
+  assert.throws(() => parseParticipant({ name: " " }, ["s1"], true), InputError);
+  assert.throws(() => parseParticipant({ name: "A", email: "bad" }, ["s1"], true), InputError);
+});
+
+test("参加者の更新: 指定した項目のみ、[] は全候補不参加、不明な候補は拒否", () => {
+  assert.deepEqual(parseParticipant({ available: ["s2", "s1", "s2"] }, ["s1", "s2"], false), { available: ["s2", "s1"] });
+  assert.deepEqual(parseParticipant({ available: [] }, ["s1"], false), { available: [] });
+  assert.deepEqual(parseParticipant({ name: "B" }, ["s1"], false), { name: "B" });
+  assert.throws(() => parseParticipant({ available: ["x"] }, ["s1"], false), InputError);
+  assert.throws(() => parseParticipant({ available: "s1" }, ["s1"], false), InputError);
+});
+
+test("旧データとの互換: △(maybe) は不参加、回答行なしは未回答", () => {
+  const legacy = toParticipant({ id: "1", name: "x" }, [
+    { slot_id: "a", value: "yes" },
+    { slot_id: "b", value: "maybe" },
+    { slot_id: "c", value: "no" },
+  ]);
+  assert.deepEqual(legacy, { id: "1", name: "x", answered: true, available: ["a"] });
+  assert.deepEqual(toParticipant({ id: "2", name: "y" }, []), { id: "2", name: "y", answered: false, available: [] });
+  const allNo = toParticipant({ id: "3", name: "z" }, [{ slot_id: "a", value: "no" }]);
+  assert.equal(allNo.answered, true);
+  assert.deepEqual(allNo.available, []);
 });
 
 test("集計と最多候補", () => {
-  const ev = {
-    slots: [
-      { id: "a", start: "", end: "" },
-      { id: "b", start: "", end: "" },
-      { id: "c", start: "", end: "" },
-    ],
-    participants: [
-      { id: "1", name: "x", answers: { a: "yes", b: "yes", c: "no" } as const },
-      { id: "2", name: "y", answers: { a: "yes", b: "maybe", c: "no" } as const },
-      { id: "3", name: "z", answers: { a: "no", b: "yes", c: "maybe" } as const },
-    ],
-  };
-  const t = tally(ev);
-  assert.deepEqual(t.b, { yes: 2, maybe: 1, no: 0 });
+  const slots = ["a", "b", "c"].map((id) => ({ id, start: "", end: "" }));
+  const participants = [
+    { id: "1", name: "x", answered: true, available: ["a", "b"] },
+    { id: "2", name: "y", answered: true, available: ["b"] },
+    { id: "3", name: "z", answered: false, available: [] },
+  ];
+  const t = tally({ slots, participants });
+  assert.deepEqual(t, { a: 1, b: 2, c: 0 });
   assert.deepEqual([...bestSlotIds(t)], ["b"]);
-  assert.equal(bestSlotIds(tally({ slots: ev.slots, participants: [] })).size, 0);
+  assert.equal(bestSlotIds(tally({ slots, participants: [] })).size, 0);
 });

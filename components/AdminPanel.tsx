@@ -72,7 +72,8 @@ export function AdminPanel({ ev, token }: { ev: PublicEvent; token: string }) {
             key: s.id,
             start: new Date(s.start),
             end: new Date(s.end),
-            text: `○${t[s.id].yes} ${formatTime(new Date(s.start), ev.timezone)}`,
+            text: `${s.id === selected ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
+            sub: `${t[s.id]}人${isBusy(s, busy) ? "・予定あり" : ""}`,
             tone: s.id === selected ? "selected" : best.has(s.id) ? "best" : "candidate",
             onClick: () => setSelected(s.id),
           }))}
@@ -89,7 +90,7 @@ export function AdminPanel({ ev, token }: { ev: PublicEvent; token: string }) {
               {connected && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
             </span>
             <span className="confirm-count">
-              ○{t[s.id].yes} △{t[s.id].maybe} ×{t[s.id].no}
+              参加 {t[s.id]}人
             </span>
           </label>
         ))}
