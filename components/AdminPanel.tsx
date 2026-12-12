@@ -1,0 +1,108 @@
+"use client";
+
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { formatRange, formatTime } from "@/lib/time.ts";
+import { bestSlotIds, tally, type PublicEvent } from "@/lib/types.ts";
+import { candidateRange, isBusy } from "./candidateRange.ts";
+import { useBusy, useGoogle } from "./google.ts";
+import { GoogleBar } from "./GoogleBar.tsx";
+import { WeekCalendar } from "./WeekCalendar.tsx";
+
+// 開催日時の選択と確定。最多の候補を初期選択にするが、確定は主催者が行う
+export function AdminPanel({ ev, token }: { ev: PublicEvent; token: string }) {
+  const router = useRouter();
+  const t = tally(ev);
+  const best = bestSlotIds(t);
+  const [selected, setSelected] = useState<string | null>(() => [...best][0] ?? null);
+  const [error, setError] = useState<string | null>(null);
+  const [warning, setWarning] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const google = useGoogle();
+  const range = useMemo(() => candidateRange(ev.slots), [ev.slots]);
+  const busy = useBusy(google, range);
+  const connected = google.status === "connected";
+
+  async function confirm() {
+    const slot = ev.slots.find((s) => s.id === selected);
+    if (!slot) return setError("確定する日時を選択してください");
+    setError(null);
+    setWarning(null);
+    setSubmitting(true);
+    const when = formatRange(new Date(slot.start), new Date(slot.end), ev.timezone);
+    // 確定直前に最新の空き状況を取得する
+    let conflict = false;
+    if (connected) {
+      const latest = await google.fetchBusy(new Date(slot.start), new Date(slot.end));
+      conflict = latest ? isBusy(slot, latest) : false;
+      if (conflict) setWarning(`${when} にGoogleカレンダーの予定があります`);
+    }
+    const msg =
+      `${when} で確定します\n投票の受付を終了し、メールアドレスを登録した参加者に通知します` +
+      (conflict ? "\n\nこの時間帯にGoogleカレンダーの予定があります" : "");
+    if (!window.confirm(msg)) {
+      setSubmitting(false);
+      return;
+    }
+    try {
+      const r = await fetch(`/api/admin/${token}/confirm`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slotId: slot.id }),
+      });
+      const j = await r.json();
+      if (!r.ok) throw new Error(j.error ?? "確定できませんでした");
+      router.refresh();
+    } catch (err) {
+      setError((err as Error).message);
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section>
+      <h2>開催日時を確定</h2>
+      <GoogleBar google={google} label="Googleカレンダーの予定と重ねて表示" />
+      {connected && (
+        <WeekCalendar
+          tz={ev.timezone}
+          initialDate={new Date(ev.slots[0].start)}
+          busy={busy}
+          items={ev.slots.map((s) => ({
+            key: s.id,
+            start: new Date(s.start),
+            end: new Date(s.end),
+            text: `○${t[s.id].yes} ${formatTime(new Date(s.start), ev.timezone)}`,
+            tone: s.id === selected ? "selected" : best.has(s.id) ? "best" : "candidate",
+            onClick: () => setSelected(s.id),
+          }))}
+        />
+      )}
+      <fieldset className="confirm-list">
+        <legend className="visually-hidden">確定する日時</legend>
+        {ev.slots.map((s) => (
+          <label key={s.id} className={`confirm-row${selected === s.id ? " on" : ""}`}>
+            <input type="radio" name="slot" checked={selected === s.id} onChange={() => setSelected(s.id)} />
+            <span className="confirm-when">
+              {best.has(s.id) && <span aria-label="最多">★ </span>}
+              {formatRange(new Date(s.start), new Date(s.end), ev.timezone)}
+              {connected && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
+            </span>
+            <span className="confirm-count">
+              ○{t[s.id].yes} △{t[s.id].maybe} ×{t[s.id].no}
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {warning && <p className="notice">{warning}</p>}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+      <button type="button" className="primary" onClick={confirm} disabled={submitting || !selected}>
+        {submitting ? "確定中…" : "この日時で確定"}
+      </button>
+    </section>
+  );
+}
