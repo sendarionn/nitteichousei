@@ -8,7 +8,6 @@ import { isBusy } from "./candidateRange.ts";
 import { CopyField } from "./CopyField.tsx";
 import { clearCreds, editUrl, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
 import { useBusy, useGoogle } from "./google.ts";
-import { dragVoteCounted, markDragVoteCounted } from "./metrics.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { TrashIcon } from "./icons.tsx";
 import { ResultsTable } from "./ResultsTable.tsx";
@@ -46,14 +45,12 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
   const pending = useRef<string[] | null>(null);
   const inflight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // 利用状況: ドラッグで選択した回答を、このブラウザでイベントごとに1回だけ数える
+  // 利用状況: 前回の保存以降にドラッグで選択したかを保存リクエストに付ける（サーバーは初めての回答のときだけ数える）
   const dragPending = useRef(false);
   credsRef.current = creds;
-  const dragMeta = () => (dragPending.current && !dragVoteCounted(ev.id) ? { meta: { drag: true } } : {});
+  const dragMeta = () => (dragPending.current ? { meta: { drag: true } } : {});
   const dragSaved = (sent: object) => {
-    if (!("meta" in sent)) return;
-    dragPending.current = false;
-    markDragVoteCounted(ev.id);
+    if ("meta" in sent) dragPending.current = false;
   };
 
   const flush = useCallback(async () => {
@@ -265,7 +262,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     <section>
       <h2>参加できる日時を選択</h2>
       <ViewSwitch
-        metric="table.vote"
+        page="vote"
         calendar={
           <>
             <GoogleBar google={google} />

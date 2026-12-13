@@ -87,10 +87,10 @@ export function proxy(req: NextRequest) {
   return res;
 }
 
-// ページ閲覧の計数。運営者用ダッシュボード（/ops）・先読み・再読み込み用の通信は数えない
+// ページ閲覧の計数。公開統計ページ（/stats）・先読み・再読み込み用の通信は数えない
 function countPageView(req: NextRequest, path: string, origin: string) {
   try {
-    if (req.method !== "GET" || path === "/ops" || path.startsWith("/ops/")) return;
+    if (req.method !== "GET" || path === "/stats" || path.startsWith("/stats/")) return;
     const h = req.headers;
     if (h.get("next-router-prefetch") || /prefetch/i.test(h.get("sec-purpose") ?? h.get("purpose") ?? "")) return;
     const ua = h.get("user-agent");

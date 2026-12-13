@@ -69,7 +69,7 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
       <section>
         <h2>投票状況</h2>
         <ViewSwitch
-          metric="table.admin"
+          page="admin"
           calendar={
             <>
               <GoogleBar google={google} />

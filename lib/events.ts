@@ -1,8 +1,9 @@
 import "server-only";
+import { randomUUID } from "node:crypto";
 import { db as connect, type Query } from "./db.ts";
 import { RateLimitError } from "./rate-limit.ts";
 import { RETENTION_DAYS } from "./retention.ts";
-import { PURGE_SQL } from "./schema.ts";
+import { PURGE_SQL, STATS_EVENT_UPSERT_SQL } from "./schema.ts";
 import { hashToken, newEventId, newRowId, newSecretToken, tokenMatches } from "./tokens.ts";
 import { toParticipant, type PublicEvent, type StoredAnswer } from "./types.ts";
 import { EVENT_ID_RE, ROW_ID_RE, TOKEN_RE, type NewEventInput, type ParticipantInput } from "./validate.ts";
@@ -62,6 +63,20 @@ async function db() {
   return connect();
 }
 
+// 匿名のイベント統計（stats_events）を、イベントの現在の状態で更新する（同じトランザクション内）
+// 削除の直前の状態（確定済みかどうか等）が統計に残る。統計の失敗では本来の処理を止めない（セーブポイントで切り離す）
+async function refreshEventStats(q: Query, eventId: string) {
+  try {
+    await q("savepoint event_stats");
+    await q(STATS_EVENT_UPSERT_SQL, [eventId]);
+    await q("release savepoint event_stats");
+  } catch (e) {
+    await q("rollback to savepoint event_stats").catch(() => undefined);
+    const name = (e as { name?: unknown })?.name;
+    console.error(`[metrics] event stats failed: ${typeof name === "string" && /^[A-Za-z]{1,40}$/.test(name) ? name : "Error"}`);
+  }
+}
+
 // DBに残る件数による上限。再起動・休止でメモリ上の回数制限が消えても有効
 export const MAX_EVENTS_PER_HOUR = 200;
 export const MAX_EVENTS_PER_DAY = 1000;
@@ -81,9 +96,9 @@ export async function createEvent(input: NewEventInput): Promise<{ id: string; a
     );
     if (c.h >= MAX_EVENTS_PER_HOUR || c.d >= MAX_EVENTS_PER_DAY || c.total >= MAX_EVENTS_TOTAL) throw new RateLimitError(3600);
     await q(
-      `insert into events (id, admin_token_hash, title, description, duration_minutes, all_day, timezone)
-       values ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, hashToken(adminToken), input.title, input.description, input.durationMinutes, input.allDay, input.timezone],
+      `insert into events (id, admin_token_hash, title, description, duration_minutes, all_day, timezone, stats_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [id, hashToken(adminToken), input.title, input.description, input.durationMinutes, input.allDay, input.timezone, randomUUID()],
     );
     for (const s of input.starts) {
       const start = input.allDay ? zonedToUtc(civilOf(s, input.timezone), 0, 0, input.timezone) : s;
@@ -97,6 +112,7 @@ export async function createEvent(input: NewEventInput): Promise<{ id: string; a
         end.toISOString(),
       ]);
     }
+    await refreshEventStats(q, id);
   });
   return { id, adminToken };
 }
@@ -198,7 +214,10 @@ export async function addParticipant(eventId: string, input: ParticipantInput) {
       `insert into participants (id, event_id, name, edit_token_hash) values ($1, $2, $3, $4)`,
       [id, eventId, input.name, hashToken(editToken)],
     );
-    if (input.available) await writeAvailability(q, eventId, id, input.available);
+    if (input.available) {
+      await writeAvailability(q, eventId, id, input.available);
+      await refreshEventStats(q, eventId);
+    }
   });
   return { participantId: id, editToken };
 }
@@ -237,6 +256,7 @@ export async function updateParticipant(eventId: string, participantId: string, 
     if (input.available) {
       firstAnswer = (await q(`select 1 from answers where participant_id = $1 limit 1`, [participantId])).length === 0;
       await writeAvailability(q, eventId, participantId, input.available);
+      await refreshEventStats(q, eventId);
     }
     await q(`update participants set updated_at = now() where id = $1`, [participantId]);
     return { firstAnswer };
@@ -260,6 +280,7 @@ export async function confirmEvent(adminToken: string, slotId: string) {
       slotId,
       ev.id,
     ]);
+    await refreshEventStats(q, ev.id);
     return { eventId: ev.id };
   });
 }
@@ -270,6 +291,7 @@ export async function deleteParticipant(eventId: string, participantId: string, 
   await d.tx(async (q) => {
     await authParticipant(q, eventId, participantId, token);
     await q(`delete from participants where id = $1`, [participantId]);
+    await refreshEventStats(q, eventId);
   });
 }
 

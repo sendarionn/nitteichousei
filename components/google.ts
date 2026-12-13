@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Busy } from "@/lib/types.ts";
+import { sendMetric } from "./metrics.ts";
 
 export type GoogleStatus = "loading" | "unconfigured" | "disconnected" | "connected";
 
@@ -24,9 +25,11 @@ export function useGoogle() {
     }
     fetch("/api/google/status")
       .then((r) => r.json())
-      .then((j: { configured: boolean; connected: boolean }) =>
-        setStatus(!j.configured ? "unconfigured" : j.connected ? "connected" : "disconnected"),
-      )
+      .then((j: { configured: boolean; connected: boolean }) => {
+        setStatus(!j.configured ? "unconfigured" : j.connected ? "connected" : "disconnected");
+        // 利用状況: 連携できるカレンダーの表示ごとに、連携済みかを1回数える
+        if (j.configured) sendMetric("google_view", j.connected ? "connected" : "disconnected");
+      })
       .catch(() => setStatus("unconfigured"));
   }, []);
 

@@ -17,6 +17,8 @@ create table if not exists events (
 );
 create index if not exists events_created_idx on events (created_at);
 alter table events add column if not exists all_day boolean not null default false;
+-- 匿名のイベント統計（stats_events）との対応。乱数でイベントIDとは無関係。イベント削除で対応は失われる
+alter table events add column if not exists stats_id uuid;
 create table if not exists slots (
   id text primary key,
   event_id text not null references events(id) on delete cascade,
@@ -47,11 +49,19 @@ create table if not exists stats_daily (
   value bigint not null default 0,
   primary key (day, metric, dim)
 );
--- 運営者用ダッシュボードのログインセッション（トークンのハッシュと有効期限のみ）
-create table if not exists ops_sessions (
-  token_hash text primary key,
-  expires_at timestamptz not null
+-- 匿名のイベント統計（1イベント1行）。イベント削除・保存期間切れの後も統計の保存期間まで残す
+-- イベントID・イベント名・説明・候補日時・参加者名・回答内容は持たない。作成日時は日付（日本時間）のみ
+create table if not exists stats_events (
+  id uuid primary key,
+  created_day date not null,
+  duration_minutes integer not null,
+  all_day boolean not null,
+  slots integer not null,
+  voters integer not null,
+  confirmed boolean not null,
+  confirm_minutes integer
 );
+create index if not exists stats_events_day_idx on stats_events (created_day);
 -- メール通知の廃止（2026-12-13）: 旧スキーマの participants.email を消去してから列を削除する
 -- 列がなければ何もしない。他の列・イベント・回答は変更しない
 do $$
@@ -65,6 +75,25 @@ begin
   end if;
 end $$;
 `;
+
+// 匿名のイベント統計を、イベントの現在の状態で作成・更新する（$1: イベントID）
+// 投票者数は1件以上回答した参加者数。確定までの時間は分単位。stats_id のない旧イベントは対象外
+export const STATS_EVENT_UPSERT_SQL = `
+  insert into stats_events (id, created_day, duration_minutes, all_day, slots, voters, confirmed, confirm_minutes)
+  select e.stats_id,
+         (e.created_at at time zone 'Asia/Tokyo')::date,
+         e.duration_minutes,
+         e.all_day,
+         (select count(*) from slots s where s.event_id = e.id)::int,
+         (select count(distinct a.participant_id) from answers a join participants p on p.id = a.participant_id
+           where p.event_id = e.id)::int,
+         e.status = 'confirmed',
+         case when e.status = 'confirmed' and e.confirmed_at is not null
+              then greatest(0, floor(extract(epoch from (e.confirmed_at - e.created_at)) / 60))::int end
+  from events e where e.id = $1 and e.stats_id is not null
+  on conflict (id) do update set
+    duration_minutes = excluded.duration_minutes, all_day = excluded.all_day, slots = excluded.slots,
+    voters = excluded.voters, confirmed = excluded.confirmed, confirm_minutes = excluded.confirm_minutes`;
 
 // $1: 保存日数。最終候補日（確定後は開催日）の終了から保存日数を過ぎたイベントを削除する（候補・参加者・回答は cascade で削除）
 export const PURGE_SQL = `

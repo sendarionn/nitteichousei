@@ -70,10 +70,8 @@ export const LIMITS = {
   // 利用状況の記録（画面操作の通知）
   metrics: { limit: 300, windowMs: 10 * MIN },
   metricsGlobal: { limit: 20_000, windowMs: 10 * MIN },
-  // 運営者用ダッシュボード: ログインの試行（IPごと・全体）と集計APIの取得
-  opsLogin: { limit: 10, windowMs: 15 * MIN },
-  opsLoginGlobal: { limit: 50, windowMs: 15 * MIN },
-  opsApi: { limit: 300, windowMs: 10 * MIN },
+  // 公開統計の取得（集計済みデータをメモリから返す）
+  stats: { limit: 120, windowMs: 10 * MIN },
 } satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof LIMITS;

@@ -25,9 +25,11 @@ export function PUT(req: Request, ctx: Ctx) {
     const body = await readJson(req);
     const input = parseParticipant(body, await getSlotIds(id), false);
     const { firstAnswer } = await updateParticipant(id, pid, tokenOf(req), input);
-    if (firstAnswer) track("vote", "answered");
-    // ドラッグの利用は参加者ごとに1回だけ送られる（ブラウザ側で重複を防ぐ）
-    if (input.available && parseMeta(body).drag) track("vote", "drag");
+    // 初めての回答だけを数える（編集・再送では数えない）。ドラッグ選択の利用もその初回の回答で判定する
+    if (firstAnswer) {
+      track("vote", "answered");
+      if (parseMeta(body).drag) track("vote", "first_drag");
+    }
     return json({ ok: true });
   }, "responses.update");
 }

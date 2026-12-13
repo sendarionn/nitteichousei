@@ -1,26 +1,36 @@
-// 画面操作の利用状況を送る（件数のみ。失敗しても画面の操作には影響しない）
-export function sendMetric(m: "ui" | "cal_add" | "affiliate_view" | "affiliate_click", d: string) {
-  try {
-    void fetch("/api/metrics", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ m, d }),
-      keepalive: true,
-    }).catch(() => undefined);
-  } catch {}
-}
+// 画面操作の利用状況を送る（件数のみ。識別子は含めない。失敗しても画面の操作には影響しない）
+// 同じ画面での複数の通知は2秒ごと、またはページを離れるときにまとめて1回で送る
+type ClientMetric = "google_view" | "ui" | "cal_view" | "cal_used" | "cal_add" | "affiliate_view" | "affiliate_click";
 
-// ドラッグによる一括投票を参加者ごとに1回だけ数えるための印（このブラウザのみ。識別子は含めない）
-const DRAG_KEY = (eventId: string) => `nc:dragvote:${eventId}`;
-export function dragVoteCounted(eventId: string): boolean {
-  try {
-    return localStorage.getItem(DRAG_KEY(eventId)) === "1";
-  } catch {
-    return true;
+const MAX_BATCH = 20;
+let queue: [ClientMetric, string][] = [];
+let timer: ReturnType<typeof setTimeout> | null = null;
+let listening = false;
+
+function flush() {
+  if (timer) clearTimeout(timer);
+  timer = null;
+  while (queue.length > 0) {
+    const e = queue.splice(0, MAX_BATCH);
+    try {
+      void fetch("/api/metrics", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ e }),
+        keepalive: true,
+      }).catch(() => undefined);
+    } catch {}
   }
 }
-export function markDragVoteCounted(eventId: string) {
-  try {
-    localStorage.setItem(DRAG_KEY(eventId), "1");
-  } catch {}
+
+export function sendMetric(m: ClientMetric, d: string) {
+  if (typeof window === "undefined") return;
+  queue.push([m, d]);
+  if (!listening) {
+    listening = true;
+    window.addEventListener("pagehide", flush);
+    document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && flush());
+  }
+  if (queue.length >= MAX_BATCH) return flush();
+  timer ??= setTimeout(flush, 2000);
 }

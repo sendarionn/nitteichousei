@@ -16,7 +16,7 @@ export function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
     // 回答付きの登録は、その参加者の初めての回答として数える
     if (input.available) {
       track("vote", "answered");
-      if (parseMeta(body).drag) track("vote", "drag");
+      if (parseMeta(body).drag) track("vote", "first_drag");
     }
     return json(out, 201);
   }, "responses.create");

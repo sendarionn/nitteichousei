@@ -37,11 +37,14 @@ export const METRICS = {
   device: DEVICES, // HTMLの読み込みごとの端末区分
   inflow: INFLOWS, // 外部から最初にHTMLを読み込んだときの流入区分
   event: ["created", "created_drag", "confirmed"], // イベント作成（ドラッグで候補を作ったもの）・日程確定
-  vote: ["answered", "drag"], // 参加者が初めて回答した（延べ人数）・ドラッグで一括投票した参加者
+  vote: ["answered", "first_drag"], // 参加者が初めて回答した（延べ人数）・その初回の回答にドラッグ選択を使った
   google: GOOGLE_STEPS,
-  view: ["vote_confirmed"], // 確定後の投票ページの閲覧
-  ui: ["table.vote", "table.admin"], // 一覧表への切り替え（ページ表示ごとに1回）
-  cal_add: CAL_PROVIDERS.flatMap((p) => [`vote.${p}`, `admin.${p}`]), // 確定後のカレンダー登録ボタン
+  // 以下は画面の表示（コンポーネントの表示）ごとに1回だけ送る。分子と分母を同じ単位にする
+  google_view: ["connected", "disconnected"], // Google連携が使える画面の表示（連携済みか）
+  ui: ["shown.vote", "shown.admin", "switch.vote", "switch.admin"], // カレンダー・一覧表の切り替えの表示・一覧表への切り替え
+  cal_view: ["vote", "admin"], // 確定後のカレンダー登録ボタンの表示
+  cal_used: ["vote", "admin"], // そのうち1回以上押した
+  cal_add: CAL_PROVIDERS.flatMap((p) => [`vote.${p}`, `admin.${p}`]), // カレンダー登録ボタンのクリック数（延べ）
   api: API_LABELS.flatMap((l) => ["2xx", "3xx", "4xx", "5xx"].map((c) => `${l}.${c}`)),
   api_ms: API_LABELS.flatMap((l) => [...LATENCY_BUCKETS.map(String), "inf"].map((b) => `${l}.${b}`)),
   api_ms_sum: API_LABELS,
@@ -49,6 +52,27 @@ export const METRICS = {
   affiliate_click: AFFILIATE_IDS,
 } as const satisfies Record<string, readonly string[]>;
 export type Metric = keyof typeof METRICS;
+
+// 画面から送られる指標（POST /api/metrics）
+export const CLIENT_METRICS: readonly Metric[] = ["google_view", "ui", "cal_view", "cal_used", "cal_add", "affiliate_view", "affiliate_click"];
+
+// 公開統計で扱う指標・区分。APIのエラー・処理時間、Google連携の失敗、ボットの閲覧などの内部運用指標は含めない
+// 公開用の集計データはここに挙げたものだけをDBから読み込む
+export const PUBLIC_METRICS: Partial<Record<Metric, readonly string[]>> = {
+  pv: METRICS.pv,
+  device: METRICS.device,
+  inflow: METRICS.inflow,
+  event: METRICS.event,
+  vote: METRICS.vote,
+  google: ["auth_start", "auth_success"],
+  google_view: METRICS.google_view,
+  ui: METRICS.ui,
+  cal_view: METRICS.cal_view,
+  cal_used: METRICS.cal_used,
+  cal_add: METRICS.cal_add,
+  affiliate_view: METRICS.affiliate_view,
+  affiliate_click: METRICS.affiliate_click,
+};
 
 export function isValidMetric(metric: string, dim: string): metric is Metric {
   return Object.hasOwn(METRICS, metric) && (METRICS[metric as Metric] as readonly string[]).includes(dim);
@@ -156,7 +180,7 @@ export function inflowClass(referer: string | null, ownHost: string): (typeof IN
   return "external";
 }
 
-// --- ダッシュボードの集計（DBの行から作る。テスト可能な純粋関数） ---
+// --- 公開統計の期間（テスト可能な純粋関数） ---
 
 export type Granularity = "day" | "week" | "month";
 
@@ -182,32 +206,3 @@ export function periodKeys(from: string, to: string, gran: Granularity): string[
   return out;
 }
 
-// ヒストグラムの区間。上限（以下）とラベル。最後は上限なし
-export type Bin = { max: number; label: string };
-export function histogram(values: number[], bins: Bin[]): { label: string; count: number }[] {
-  const out = bins.map((b) => ({ label: b.label, count: 0 }));
-  for (const v of values) {
-    const i = bins.findIndex((b) => v <= b.max);
-    out[i === -1 ? bins.length - 1 : i].count++;
-  }
-  return out;
-}
-
-export function median(values: number[]): number | null {
-  if (values.length === 0) return null;
-  const s = [...values].sort((a, b) => a - b);
-  const m = Math.floor(s.length / 2);
-  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
-}
-
-// 処理時間の分布から、指定割合の値の上限（区間の上限で近似）
-export function percentileFromBuckets(counts: Record<string, number>, p: number): number | null {
-  const total = Object.values(counts).reduce((a, b) => a + b, 0);
-  if (total === 0) return null;
-  let acc = 0;
-  for (const b of [...LATENCY_BUCKETS.map(String), "inf"]) {
-    acc += counts[b] ?? 0;
-    if (acc / total >= p) return b === "inf" ? Infinity : Number(b);
-  }
-  return Infinity;
-}
