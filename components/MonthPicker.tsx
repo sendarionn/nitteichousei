@@ -14,7 +14,7 @@ export function MonthPicker(props: {
   today: CivilDate;
   viewFrom: CivilDate; // 表示中の期間（ハイライトする）
   viewTo: CivilDate;
-  onPick: (d: CivilDate) => void;
+  onPick: (d: CivilDate, detail: number) => void; // detail: クリック回数（キーボード操作は0）
   onClose: (restoreFocus: boolean) => void;
   toggleRef: React.RefObject<HTMLButtonElement | null>;
 }) {
@@ -87,7 +87,7 @@ export function MonthPicker(props: {
               disabled={key < minKey}
               aria-current={inView ? "date" : undefined}
               aria-label={`${d.y}年${formatDay(d)}`}
-              onClick={() => onPick(d)}
+              onClick={(e) => onPick(d, e.detail)}
             >
               {d.d}
             </button>

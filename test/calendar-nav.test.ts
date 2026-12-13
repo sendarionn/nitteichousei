@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alignIndex, monthGrid, startOfWeek } from "../lib/calendar-nav.ts";
+import { alignIndex, guardCalendarClick, monthGrid, startOfWeek } from "../lib/calendar-nav.ts";
 import { civilKey } from "../lib/time.ts";
 
 test("週の初日は月曜", () => {
@@ -26,4 +26,23 @@ test("表示の先頭: 広い画面は週の先頭、狭い画面は日単位、
   assert.equal(alignIndex(20, 7), 14);
   assert.equal(alignIndex(20, 1), 20);
   assert.equal(alignIndex(-3, 7), 0);
+});
+
+test("日付選択の後のクリック: 開いている間と、日付を押した操作に続く連続クリックは候補の操作にしない", () => {
+  // 開いている間（外側を押して閉じる操作を含む）
+  assert.deepEqual(guardCalendarClick({ pickerOpen: true, afterPick: false }, 1), { block: true, afterPick: false });
+  assert.deepEqual(guardCalendarClick({ pickerOpen: true, afterPick: false }, 0), { block: true, afterPick: false });
+  // 日付をダブルクリック・ダブルタップ: 2回目以降は閉じた日付選択の背後の枠に当たる
+  let g = { pickerOpen: false, afterPick: true };
+  let r = guardCalendarClick(g, 2);
+  assert.deepEqual(r, { block: true, afterPick: true });
+  r = guardCalendarClick({ ...g, afterPick: r.afterPick }, 3);
+  assert.equal(r.block, true);
+  // 連続クリックが途切れた後の通常のクリック・キーボード操作は候補の操作として扱う
+  r = guardCalendarClick({ ...g, afterPick: r.afterPick }, 1);
+  assert.deepEqual(r, { block: false, afterPick: false });
+  assert.deepEqual(guardCalendarClick({ pickerOpen: false, afterPick: true }, 0), { block: false, afterPick: false });
+  // 日付選択と無関係なダブルクリックは扱う
+  g = { pickerOpen: false, afterPick: false };
+  assert.deepEqual(guardCalendarClick(g, 2), { block: false, afterPick: false });
 });

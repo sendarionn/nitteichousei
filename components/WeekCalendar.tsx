@@ -13,7 +13,7 @@ import {
 import type { Busy } from "@/lib/types.ts";
 import { googleCalendarDayUrl } from "@/lib/calendar-links.ts";
 import { normalizeRect, rectToRange, type CellPos, type CellRect, type DayRange } from "@/lib/range-select.ts";
-import { alignIndex, startOfWeek } from "@/lib/calendar-nav.ts";
+import { alignIndex, guardCalendarClick, startOfWeek } from "@/lib/calendar-nav.ts";
 import { MonthPicker } from "./MonthPicker.tsx";
 
 export type CalItem = {
@@ -370,9 +370,17 @@ export function WeekCalendar(props: {
     return () => clearTimeout(t);
   }, [notifyMin.getTime(), notifyMax.getTime(), dayWidth]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 日付選択の状態（押下・クリックの判定に使う）
+  const pickerOpenRef = useRef(false);
+  const afterPick = useRef(false);
   // スクロール中・スワイプ後のタップを選択として扱わない（キーボード操作は対象外）
   const down = useRef<{ x: number; y: number; blocked: boolean } | null>(null);
   const onPointerDownCapture = (e: React.PointerEvent) => {
+    // 日付選択を開いている間の押下は、日付選択を閉じる操作として扱い、候補の選択・範囲選択を始めない
+    if (pickerOpenRef.current) {
+      down.current = { x: e.clientX, y: e.clientY, blocked: true };
+      return;
+    }
     down.current = { x: e.clientX, y: e.clientY, blocked: Date.now() - lastScrollAt.current < 100 };
     startGesture(e);
   };
@@ -551,6 +559,14 @@ export function WeekCalendar(props: {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onClickCapture = (e: React.MouseEvent) => {
+    // 日付選択を開いている間と、日付を押した操作に続く連続クリックは、候補の操作として扱わない
+    const guard = guardCalendarClick({ pickerOpen: pickerOpenRef.current, afterPick: afterPick.current }, e.detail);
+    afterPick.current = guard.afterPick;
+    if (guard.block) {
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     // 範囲選択の終了直後のクリックは選択として扱わない（結果が反転しないように）
     if (e.detail !== 0 && Date.now() < suppressClickUntil.current) {
       suppressClickUntil.current = 0;
@@ -628,6 +644,7 @@ export function WeekCalendar(props: {
   const inView = items.filter((it) => it.start < rangeMax && it.end > rangeMin).length;
   // 年月表示から開く日付選択。年の選択肢は今年の翌年と、候補の最も遅い年まで
   const [pickerOpen, setPickerOpen] = useState(false);
+  pickerOpenRef.current = pickerOpen;
   const pickerId = useId();
   const monthRef = useRef<HTMLButtonElement>(null);
   const closePicker = useCallback((restoreFocus: boolean) => {
@@ -672,7 +689,9 @@ export function WeekCalendar(props: {
             viewTo={lastDay}
             toggleRef={monthRef}
             onClose={closePicker}
-            onPick={(d) => {
+            onPick={(d, detail) => {
+              // マウス・タッチで選んだ場合は、続く連続クリックを背後の枠の操作として扱わない
+              afterPick.current = detail > 0;
               goTo(dayDiff(start, d));
               closePicker(true);
             }}

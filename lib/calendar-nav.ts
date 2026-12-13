@@ -16,3 +16,14 @@ export function monthGrid(y: number, m: number): CivilDate[] {
 export function alignIndex(idx: number, daysPerStep: number): number {
   return Math.floor(Math.max(0, idx) / daysPerStep) * daysPerStep;
 }
+
+// 日付選択の後のクリックを、カレンダーの候補の操作として扱うか
+// - 日付選択を開いている間のクリックは扱わない（外側を押して閉じる操作・背後の枠への誤操作）
+// - 日付を押した操作に続く連続クリック（ダブルクリック・ダブルタップの2回目以降。detail >= 2）は、閉じた日付選択の背後の枠に当たるため扱わない
+// - 連続クリックが途切れたら（detail が 1 または 0）以降は通常どおり扱う
+export type PickGuard = { pickerOpen: boolean; afterPick: boolean };
+export function guardCalendarClick(g: PickGuard, detail: number): { block: boolean; afterPick: boolean } {
+  if (g.pickerOpen) return { block: true, afterPick: g.afterPick };
+  if (g.afterPick && detail >= 2) return { block: true, afterPick: true };
+  return { block: false, afterPick: false };
+}
