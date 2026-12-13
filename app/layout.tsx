@@ -1,9 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { connection } from "next/server";
 import { SiteFooter, SiteHeader } from "@/components/SiteChrome.tsx";
-import { ThemeCompare } from "@/components/ThemeCompare.tsx";
 import "./globals.css";
-import "./theme-palettes.css";
 
 export const metadata: Metadata = { title: "日程調整" };
 // 端末のライト・ダーク設定に追従する。配色は globals.css の prefers-color-scheme で切り替える
@@ -18,7 +16,6 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <SiteHeader />
         <main>{children}</main>
         <SiteFooter />
-        <ThemeCompare enabled={process.env.NODE_ENV !== "production" || process.env.COLOR_COMPARE_UI === "1"} />
       </body>
     </html>
   );

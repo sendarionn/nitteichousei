@@ -48,7 +48,6 @@ npm run dev
 | `DATABASE_URL` | 開発（`npm run dev`）: `.data/pglite` に組み込みPostgreSQL（PGlite）を作成して使う<br>本番（`npm start`）: DBを使う処理は503を返す（PGliteには切り替えない） |
 | `APP_URL` | 開発: リクエストのホスト名から公開URLを決める<br>本番: 必須（`https://` で始まる公開URL）。未設定・不正なときは503 |
 | `CONTACT_URL` | プライバシーページの問い合わせ欄を「準備中」と表示する |
-| `COLOR_COMPARE_UI` | `1` の場合だけ本番ビルドにも一時的なカラースキーム比較UIを表示する |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Googleカレンダー連携ボタンを表示しない |
 | `PGLITE_DIR` | 本番モードでローカル検証するときだけ指定する。本番環境には設定しない |
 

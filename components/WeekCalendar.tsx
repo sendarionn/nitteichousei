@@ -25,7 +25,7 @@ export type CalItem = {
   tone: "selected" | "candidate" | "ghost";
   // 参加人数が最多の候補。時刻の位置を動かさない右上の★で示す
   best?: boolean;
-  // 参加人数の濃淡（0〜4）。指定すると背景を濃淡にし、選択状態は太い一重枠で示す
+  // 参加人数の濃淡（0〜4）。指定すると背景を濃淡にし、選択状態は細い内側の破線で示す
   heat?: number;
   // 範囲選択中に状態が変わる予定（change）・削除される予定（remove）
   preview?: "change" | "remove";

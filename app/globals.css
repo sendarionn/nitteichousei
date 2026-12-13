@@ -1,50 +1,50 @@
-/* 構造と状態の共通スタイル。配色トークンは theme-palettes.css で比較する */
+/* Radix Colors Slateを基準にした準モノクロ配色 */
 :root {
-  --fg: #111111;
-  --on-fg: #ffffff; /* --fg を背景にしたときの文字色 */
-  --muted: #5c5c5c; /* 白地でコントラスト比 6.6:1 */
-  --soft: #333333; /* 未選択候補・予定ありの文字 */
-  --line: #d4d4d4;
-  --line-strong: #8a8a8a;
-  --subtle: #f2f2f2;
-  --past: #ececec;
-  --busy-a: #d6d6d6;
-  --busy-b: #f4f4f4;
-  --busy-label: rgba(255, 255, 255, 0.85);
-  --heat-1-bg: #e8f5e9;
-  --heat-1-fg: #111111;
-  --heat-2-bg: #a5d6a7;
-  --heat-2-fg: #111111;
-  --heat-3-bg: #43a047;
-  --heat-3-fg: #111111;
-  --heat-4-bg: #1b5e20;
-  --heat-4-fg: #ffffff;
-  --bg: #ffffff;
+  --fg: #1c2024;
+  --on-fg: #fcfcfd;
+  --muted: #60646c;
+  --soft: #1c2024;
+  --line: #d9d9e0;
+  --line-strong: #8b8d98;
+  --subtle: #f0f0f3;
+  --past: #e8e8ec;
+  --busy-a: #d9d9e0;
+  --busy-b: #f0f0f3;
+  --busy-label: rgb(252 252 253 / 88%);
+  --heat-1-bg: #e8e8ec;
+  --heat-1-fg: #1c2024;
+  --heat-2-bg: #cdced6;
+  --heat-2-fg: #1c2024;
+  --heat-3-bg: #8b8d98;
+  --heat-3-fg: #1c2024;
+  --heat-4-bg: #1c2024;
+  --heat-4-fg: #fcfcfd;
+  --bg: #fcfcfd;
   --radius: 6px;
   color-scheme: light dark;
 }
 @media (prefers-color-scheme: dark) {
   :root {
-    --fg: #ececec;
-    --on-fg: #121212;
-    --muted: #a6a6a6; /* 背景 #121212 でコントラスト比 7.7:1 */
-    --soft: #d4d4d4;
-    --line: #333333;
-    --line-strong: #7a7a7a;
-    --subtle: #242424;
-    --past: #2c2c2c;
-    --busy-a: #4a4a4a;
-    --busy-b: #1e1e1e;
-    --busy-label: rgba(18, 18, 18, 0.85);
-    --heat-1-bg: #b7d8c0;
-    --heat-1-fg: #111111;
-    --heat-2-bg: #6fab80;
-    --heat-2-fg: #111111;
-    --heat-3-bg: #347547;
-    --heat-3-fg: #ffffff;
-    --heat-4-bg: #164f29;
-    --heat-4-fg: #ffffff;
-    --bg: #121212;
+    --fg: #edeef0;
+    --on-fg: #111113;
+    --muted: #afb3ba;
+    --soft: #edeef0;
+    --line: #363a3f;
+    --line-strong: #696e77;
+    --subtle: #212225;
+    --past: #272a2d;
+    --busy-a: #43484e;
+    --busy-b: #212225;
+    --busy-label: rgb(17 17 19 / 88%);
+    --heat-1-bg: #212225;
+    --heat-1-fg: #edeef0;
+    --heat-2-bg: #363a3f;
+    --heat-2-fg: #edeef0;
+    --heat-3-bg: #5a6169;
+    --heat-3-fg: #edeef0;
+    --heat-4-bg: #edeef0;
+    --heat-4-fg: #111113;
+    --bg: #111113;
   }
 }
 
@@ -364,7 +364,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-item-text, .cal-item-sub { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cal-item-sub { font-weight: 400; }
 .cal-best-mark { position: absolute; top: 1px; right: 3px; line-height: 1; }
-/* ヒートマップ: 0人は無彩色、1〜4は参加率が高いほど濃い緑にする */
+/* ヒートマップ: 0人は背景色、ライトは高率ほど暗く、ダークは高率ほど明るくする */
 .cal-item.cal-heat.cal-heat-0 { background: var(--bg); color: var(--fg); }
 .cal-item.cal-heat.cal-heat-1 { background: var(--heat-1-bg); color: var(--heat-1-fg); }
 .cal-item.cal-heat.cal-heat-2 { background: var(--heat-2-bg); color: var(--heat-2-fg); }
@@ -381,7 +381,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 @media (hover: hover) {
   button.cal-candidate:hover { border-color: var(--fg); color: var(--fg); }
 }
-/* 選択済み: 非ヒートマップは反転、ヒートマップは太い一重枠 */
+/* 選択済み: 非ヒートマップは反転、ヒートマップは細い内側の破線 */
 .cal-selected { background: var(--fg); color: var(--on-fg); border: 1px solid var(--fg); font-weight: 700; }
 /* 最多候補は枠や太字を追加せず、項目内の★とヒートマップで示す */
 
@@ -500,13 +500,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   color: var(--fg);
 }
 
-/* 開発・検証環境だけに表示する配色比較UI */
-.theme-compare { position: fixed; right: 12px; bottom: 12px; z-index: 20; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px; color: var(--fg); background: var(--bg); border: 1px solid var(--line-strong); border-radius: var(--radius); font-size: 0.8rem; }
-.theme-scheme { display: grid; grid-template-columns: 44px 7rem 44px; align-items: center; text-align: center; }
-.theme-compare button { min-width: 44px; min-height: 44px; border: 1px solid var(--line-strong); background: var(--subtle); border-radius: var(--radius); }
-.theme-compare output { font-weight: 700; }
-.theme-compare label { display: flex; align-items: center; gap: 6px; }
-.theme-compare select { min-width: 6rem; padding: 7px 9px; }
 
 /* トップ兼作成ページ: 導入をコンパクトにし、フォームを主役にする */
 .landing { margin: 0 auto; padding: 32px 0 0; text-align: center; }
