@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { RETENTION_DAYS, STATS_RETENTION_DAYS } from "@/lib/retention.ts";
 
-export const metadata: Metadata = { title: "プライバシーと削除 - 日程調整" };
+export const metadata: Metadata = { title: "プライバシーポリシー - 日程調整" };
 export const dynamic = "force-dynamic";
 
 export default function PrivacyPage() {
   const contact = process.env.CONTACT_URL;
   return (
     <>
-      <h1>プライバシーと削除</h1>
+      <h1 className="privacy-title">プライバシーポリシー</h1>
 
       <section>
         <h2>保存する情報</h2>
@@ -37,12 +37,12 @@ export default function PrivacyPage() {
       <section>
         <h2>公開範囲とURLの扱い</h2>
         <ul>
-          <li>投票URLを知っている人は誰でも、イベント名・候補日時・参加者の名前と回答を閲覧できます</li>
-          <li>管理URLを知っている人は誰でも、日程の確定とイベントの削除ができます</li>
+          <li>投票者ページのURLを知っている人は誰でも、イベント名・候補日時・参加者の名前と回答を閲覧できます</li>
+          <li>主催者ページのURLを知っている人は誰でも、日程の確定とイベントの削除ができます</li>
           <li>回答の編集用URLを知っている人は誰でも、その回答を編集・削除できます</li>
           <li>アカウント登録がないため、回答者の名前が本人であることは保証されません。誰でも任意の名前で回答できます</li>
         </ul>
-        <p>管理URL・編集用URLは他の人に共有しないでください</p>
+        <p>主催者ページのURL・編集用URLは他の人に共有しないでください</p>
       </section>
 
       <section>
@@ -73,18 +73,18 @@ export default function PrivacyPage() {
       <section>
         <h2>削除方法</h2>
         <ul>
-          <li>主催者：管理URLの「イベントを削除」で、イベントと全員の回答を削除できます</li>
+          <li>主催者：主催者ページの「イベントを削除」で、イベントと全員の回答を削除できます</li>
           <li>参加者：回答したブラウザ、または回答の編集用URLから「自分の回答を削除」で削除できます</li>
         </ul>
         <p>
-          本人確認は管理URL・編集用URLで行います。URLを紛失した場合は、本人であることを確認できないため、個別の削除には対応できません。保存期間を過ぎると自動的に削除されます
+          本人確認は主催者ページのURL・編集用URLで行います。URLを紛失した場合は、本人であることを確認できないため、個別の削除には対応できません。保存期間を過ぎると自動的に削除されます
         </p>
       </section>
 
       <section>
         <h2>サーバーのアクセスログ</h2>
         <p>
-          ホスティング事業者のアクセスログに、IPアドレスや閲覧したページのURL（イベントのID）が記録されることがあります。管理用・編集用のトークンはURLの「#」以降に置いており、サーバーに送信されないため記録されません（以前の形式の管理URL「/a/〜」を開いた場合を除く）
+          ホスティング事業者のアクセスログに、IPアドレスや閲覧したページのURL（イベントのID）が記録されることがあります。管理用・編集用のトークンはURLの「#」以降に置いており、サーバーに送信されないため記録されません（以前の形式の主催者ページのURL「/a/〜」を開いた場合を除く）
         </p>
         <p>
           このサービスのエラーログには、エラーの種類のみを記録し、入力内容・トークン・Cookieは記録しません。回数制限のため、IPアドレスをサーバーのメモリ上に最長1時間保持しますが、データベースには保存しません

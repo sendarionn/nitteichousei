@@ -17,10 +17,10 @@ const nextConfig: NextConfig = {
           { key: "X-Frame-Options", value: "DENY" },
         ],
       },
-      // 投票・管理ページとAPIは個人データを含むため、共有キャッシュと検索エンジンへの登録を防ぐ
+      // 投票者ページ・主催者ページとAPIは個人データを含むため、共有キャッシュと検索エンジンへの登録を防ぐ
       { source: "/e/:path*", headers: [noStore, noIndex] },
       { source: "/api/:path*", headers: [noStore, noIndex] },
-      // 管理ページは外部へのリファラー送信を一切しない
+      // 主催者ページは外部へのリファラー送信を一切しない
       { source: "/admin", headers: [noStore, noIndex, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/a/:path*", headers: [noStore, noIndex, { key: "Referrer-Policy", value: "no-referrer" }] },
       // 公開統計ページ。検索エンジンへの登録を防ぐ（サイトマップは作成しない）。集計はサーバー側でキャッシュする

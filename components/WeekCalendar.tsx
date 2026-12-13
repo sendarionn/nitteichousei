@@ -283,7 +283,7 @@ function CandidateDirections({ scrollRef, boxes, jump }: {
   );
 }
 
-// 縦は時刻、横は日付が連続するカレンダー。作成・投票・管理画面で共用する
+// 縦は時刻、横は日付が連続するカレンダー。作成・投票者ページ・主催者ページで共用する
 export function WeekCalendar(props: {
   toolbar?: React.ReactNode;
   tz: string;
@@ -292,13 +292,12 @@ export function WeekCalendar(props: {
   busy?: Busy[];
   onCellClick?: (start: Date, past: boolean) => void;
   onRangeChange?: (min: Date, max: Date) => void;
-  itemCountLabel?: string;
   allDay?: boolean;
   // ドラッグによる範囲選択。onCellClick があれば枠・候補から、なければ候補からのみ始める
   onRangePreview?: (r: CalRange | null) => void;
   onRangeCommit?: (r: CalRange) => void;
 }) {
-  const { tz, items, busy = [], onCellClick, onRangeChange, itemCountLabel, onRangePreview, onRangeCommit, allDay = false } = props;
+  const { tz, items, busy = [], onCellClick, onRangeChange, onRangePreview, onRangeCommit, allDay = false } = props;
   const narrow = useMedia("(max-width: 640px)");
   const coarse = useMedia("(pointer: coarse)");
   const ready = narrow !== null && coarse !== null;
@@ -421,8 +420,6 @@ export function WeekCalendar(props: {
 
   const firstDay = days[Math.min(first, days.length - 1)];
   const lastDay = addDays(firstDay, visible - 1);
-  const rangeMin = zonedToUtc(firstDay, 0, 0, tz);
-  const rangeMax = zonedToUtc(addDays(lastDay, 1), 0, 0, tz);
   // 通知する表示期間。横スクロールは日の途中でも止まるため、両端で一部だけ見えている日を含める
   const notifyMin = zonedToUtc(addDays(firstDay, -1), 0, 0, tz);
   const notifyMax = zonedToUtc(addDays(lastDay, 2), 0, 0, tz);
@@ -715,7 +712,6 @@ export function WeekCalendar(props: {
     return { item, day, left: day * dayWidth, right: (day + 1) * dayWidth, top, bottom };
   }), [items, start, tz, allDay, dayWidth, step, row]);
 
-  const inView = items.filter((it) => overlaps(it.start.getTime(), it.end.getTime(), rangeMin.getTime(), rangeMax.getTime())).length;
   // 年月表示から開く日付選択。年の選択肢は今年の翌年と、候補の最も遅い年まで
   const [pickerOpen, setPickerOpen] = useState(false);
   pickerOpenRef.current = pickerOpen;
@@ -771,11 +767,6 @@ export function WeekCalendar(props: {
               closePicker(true);
             }}
           />
-        )}
-        {itemCountLabel && items.length > 0 && (
-          <span className="cal-count" aria-label={`この期間の${itemCountLabel} ${inView}件（全${items.length}件）`}>
-            {itemCountLabel} {inView}/{items.length}件
-          </span>
         )}
       </div>
       <div className="cal-window">

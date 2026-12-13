@@ -22,7 +22,7 @@ export function SiteFooter() {
   if (usePathname() === "/") return null;
   return (
     <footer className="site-footer">
-      <Link href="/privacy">プライバシーと削除</Link>
+      <Link href="/privacy">プライバシーポリシー</Link>
     </footer>
   );
 }

@@ -208,7 +208,7 @@ export function buildPublicStats(input: {
     {
       key: "google_connected",
       label: "Googleカレンダー連携中の表示",
-      unit: "連携済みで表示されたカレンダー ÷ 連携できるカレンダーの表示（作成・投票・管理画面）",
+      unit: "連携済みで表示されたカレンダー ÷ 連携できるカレンダーの表示（作成・投票者ページ・主催者ページ）",
       rate: rate(sum("google_view", "connected"), sum("google_view")),
     },
     {
@@ -232,13 +232,13 @@ export function buildPublicStats(input: {
     {
       key: "table",
       label: "一覧表への切り替え",
-      unit: "一覧表に切り替えた表示 ÷ 切り替えボタンのある画面の表示（投票・管理画面）",
+      unit: "一覧表に切り替えた表示 ÷ 切り替えボタンのある画面の表示（投票者ページ・主催者ページ）",
       rate: rate(sum("ui", (d) => d.startsWith("switch.")), sum("ui", (d) => d.startsWith("shown."))),
     },
     {
       key: "cal_add",
       label: "確定後のカレンダー登録",
-      unit: "登録ボタンを1回以上押した表示 ÷ 登録ボタンの表示（確定後の投票・管理画面）",
+      unit: "登録ボタンを1回以上押した表示 ÷ 登録ボタンの表示（確定後の投票者ページ・主催者ページ）",
       rate: rate(sum("cal_used"), sum("cal_view")),
     },
   ];

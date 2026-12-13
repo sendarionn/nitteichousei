@@ -205,6 +205,7 @@ main {
   padding: 8px 20px 80px;
 }
 
+.privacy-title, .site-footer { text-align: center; }
 .site-footer {
   max-width: 880px;
   margin: 0 auto;
@@ -484,7 +485,6 @@ button:disabled { cursor: not-allowed; }
   .mp-day:not(:disabled):not(.mp-in-view):hover { background: var(--subtle); }
 }
 .mp-day:focus-visible { outline-offset: -2px; box-shadow: none; }
-.cal-count { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
 .cal-window { position: relative; }
 .cal-directions {
   position: absolute;
@@ -709,7 +709,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .results tr.best th, .results tr.best td { font-weight: 700; background: var(--subtle); }
 .results tr.best .sticky { box-shadow: inset 4px 0 0 var(--fg); background: var(--subtle); }
 .results .sub { display: block; font-size: 0.7rem; font-weight: 400; color: var(--muted); }
-/* 投票画面の一覧表: 日時・参加人数・自分の列を固定し、他の参加者の列を横スクロールする */
+/* 投票者ページの一覧表: 日時・参加人数・自分の列を固定し、他の参加者の列を横スクロールする */
 .results-vote { --when-w: 12rem; --num-w: 3.5rem; --self-w: 4rem; }
 .results-vote .sticky { width: var(--when-w); min-width: var(--when-w); max-width: var(--when-w); border-right: 0; }
 .results-vote .num, .results-vote .self { position: sticky; z-index: 1; background: var(--bg); }
@@ -863,7 +863,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   }
   .site-header { padding: 12px 16px; }
   main { padding: 4px 16px 64px; }
-  .cal-count { order: 2; flex-basis: 100%; margin-left: 0; }
   .results th, .results td { padding: 8px 6px; }
   .results .sticky { white-space: normal; min-width: 6.5rem; }
   .results .when-time { display: block; }

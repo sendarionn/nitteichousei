@@ -16,7 +16,7 @@ type Props = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const ev = await getPublicEvent((await params).id);
-  return { title: ev ? `${ev.title} - 日程調整` : "日程調整", robots: { index: false, follow: false } };
+  return { title: ev ? `${ev.title} - 投票者ページ - 日程調整` : "日程調整", robots: { index: false, follow: false } };
 }
 
 export default async function EventPage({ params }: Props) {

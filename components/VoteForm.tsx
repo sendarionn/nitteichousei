@@ -271,7 +271,6 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
               allDay={ev.allDay}
               initialDate={new Date(ev.slots[0].start)}
               busy={busy}
-              itemCountLabel="候補"
               onRangeChange={(min, max) => setRange({ min, max })}
               onRangePreview={setDrag}
               onRangeCommit={commitRange}
@@ -315,8 +314,8 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
               再試行
             </button>
           )}
-          <button type="button" className="link" onClick={declineAll} disabled={busyAction}>
-            参加できる日がない
+          <button type="button" className="secondary" onClick={declineAll} disabled={busyAction}>
+            参加できる日時がない
           </button>
         </div>
       </section>
@@ -333,7 +332,6 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
           <h2 className="phase-title"><label htmlFor="name">名前</label></h2>
           <div className="field">
             <input id="name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-            <p className="hint">名前と回答は投票URLを知っている人全員に表示されます</p>
           </div>
           {formError && (
             <p className="error" role="alert">

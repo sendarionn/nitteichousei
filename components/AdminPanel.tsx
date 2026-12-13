@@ -78,7 +78,6 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
               allDay={ev.allDay}
               initialDate={new Date(ev.slots[0].start)}
               busy={viewBusy}
-              itemCountLabel="候補"
               onRangeChange={(min, max) => setViewRange({ min, max })}
               items={ev.slots.map((s) => ({
                 key: s.id,

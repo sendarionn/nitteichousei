@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { calendarLinks, confirmedSlot } from "@/lib/confirmed.ts";
-import { formatDuration, formatEventRangeLong } from "@/lib/time.ts";
+import { formatEventRangeLong } from "@/lib/time.ts";
 import type { PublicEvent } from "@/lib/types.ts";
 import { AdminPanel } from "./AdminPanel.tsx";
 import { CalendarLinks } from "./CalendarLinks.tsx";
@@ -76,7 +76,7 @@ export function AdminView() {
     return (
       <>
         <h1>イベントが見つかりません</h1>
-        <p>管理URLを確認してください。削除されたイベントは表示できません</p>
+        <p>主催者ページのURLを確認してください。削除されたイベントは表示できません</p>
         <p>
           <Link href="/">イベントを作成</Link>
         </p>
@@ -85,7 +85,7 @@ export function AdminView() {
   if (state.kind === "error")
     return (
       <>
-        <h1>管理ページを表示できません</h1>
+        <h1>主催者ページを表示できません</h1>
         <p className="error" role="alert">
           {state.message}
         </p>
@@ -108,20 +108,19 @@ export function AdminView() {
   const slot = confirmedSlot(ev);
   return (
     <>
-      <p className="eyebrow">管理ページ</p>
+      <p className="eyebrow">主催者ページ</p>
       <h1>{ev.title}</h1>
-      <p className="meta">所要時間 {ev.allDay ? "終日" : formatDuration(ev.durationMinutes)}</p>
       <TzNote tz={ev.timezone} />
 
       <div className="event-phases">
         <section className="phase-card">
-          <h2 className="phase-title">投票URL（共有用）</h2>
-          <CopyField label="投票URL（共有用）" value={`${origin}/e/${ev.id}`} />
+          <h2 className="phase-title">投票者ページのURL（共有用）</h2>
+          <CopyField label="投票者ページのURL（共有用）" value={`${origin}/e/${ev.id}`} />
         </section>
         <section className="phase-card">
-          <h2 className="phase-title">管理URL（非公開）</h2>
+          <h2 className="phase-title">主催者ページのURL（非公開）</h2>
           <CopyField
-            label="管理URL（非公開）"
+            label="主催者ページのURL（非公開）"
             value={`${origin}/admin#${token}`}
             note="再表示できないため控えてください。知っている人は誰でも確定・削除できます"
           />
