@@ -252,10 +252,59 @@ button:disabled { cursor: not-allowed; }
 
 /* カレンダー: 縦は時刻、横は日付が連続する。見出しと時刻目盛りは固定 */
 .cal { border: 1px solid var(--line-strong); border-radius: var(--radius); margin: 8px 0 16px; min-width: 0; }
-.cal-nav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line-strong); }
+.cal-nav { position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line-strong); }
 .cal-nav > * { white-space: nowrap; }
 .cal-nav .secondary { padding: 6px 12px; min-height: 40px; min-width: 44px; }
-.cal-month { margin-left: 4px; font-weight: 600; }
+/* 年月表示: 押すと日付選択を開く */
+.cal-month {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--fg);
+  font-weight: 600;
+}
+.cal-month svg { color: var(--muted); }
+@media (hover: hover) {
+  .cal-month:hover { background: var(--subtle); }
+}
+.cal-month[aria-expanded="true"] { background: var(--subtle); }
+.month-picker {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 8px;
+  z-index: 10;
+  width: min(320px, calc(100% - 16px));
+  padding: 8px;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+}
+.mp-head { display: flex; gap: 8px; margin-bottom: 8px; }
+.mp-head select { flex: 1; min-width: 0; padding: 6px 8px; }
+.mp-grid { display: grid; grid-template-columns: repeat(7, 1fr); }
+.mp-wd { text-align: center; font-size: 0.75rem; color: var(--muted); padding: 2px 0; }
+.mp-day {
+  min-height: 40px;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+}
+.mp-day.mp-out { color: var(--muted); }
+.mp-day:disabled { color: var(--line-strong); cursor: not-allowed; }
+.mp-day.mp-today { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+/* 表示中の期間 */
+.mp-day.mp-in-view { background: var(--line); font-weight: 700; }
+@media (hover: hover) {
+  .mp-day:not(:disabled):not(.mp-in-view):hover { background: var(--subtle); }
+}
+.mp-day:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-count { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
 .cal-scroll {
   position: relative;
@@ -293,6 +342,9 @@ button:disabled { cursor: not-allowed; }
   font-variant-numeric: tabular-nums;
 }
 .cal-col { flex: none; scroll-snap-align: start; border-right: 1px solid var(--line); }
+/* 広い画面は週の初日（月曜）にだけ揃え、1回の横スクロールで1週ずつ移動する */
+.cal-wide .cal-col { scroll-snap-align: none; }
+.cal-wide .cal-col.cal-week-start { scroll-snap-align: start; scroll-snap-stop: always; }
 .cal-head {
   position: sticky;
   top: 0;

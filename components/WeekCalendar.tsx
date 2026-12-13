@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   addDays,
   civilKey,
@@ -14,6 +14,8 @@ import {
 import type { Busy } from "@/lib/types.ts";
 import { googleCalendarDayUrl } from "@/lib/calendar-links.ts";
 import { normalizeRect, rectToRange, type CellPos, type CellRect, type DayRange } from "@/lib/range-select.ts";
+import { alignIndex, startOfWeek } from "@/lib/calendar-nav.ts";
+import { MonthPicker } from "./MonthPicker.tsx";
 
 export type CalItem = {
   key: string;
@@ -60,11 +62,6 @@ function useMedia(query: string): boolean | null {
     return () => mq.removeEventListener("change", f);
   }, [query]);
   return match;
-}
-
-// 月曜始まり
-function startOfWeek(c: CivilDate): CivilDate {
-  return addDays(c, -((weekdayOf(c) + 6) % 7));
 }
 
 function dayDiff(a: CivilDate, b: CivilDate): number {
@@ -114,7 +111,7 @@ const DayColumn = memo(
     const dayUrl = busyBoxes.length > 0 ? googleCalendarDayUrl(p.day) : "";
     const dayLabel = `Googleカレンダーで詳細を確認（${formatDay(p.day)}）`;
     return (
-      <div className="cal-col" style={{ width: p.width }}>
+      <div className={`cal-col${weekdayOf(p.day) === 1 ? " cal-week-start" : ""}`} style={{ width: p.width }}>
         <div className={`cal-head${p.isToday ? " cal-today" : ""}`}>
           {formatDay(p.day)}
           {p.isToday && <span className="visually-hidden">（今日）</span>}
@@ -243,6 +240,8 @@ export function WeekCalendar(props: {
   const coarse = useMedia("(pointer: coarse)");
   const ready = narrow !== null && coarse !== null;
   const visible = narrow ? 3 : 7;
+  // 横スクロール・移動の単位。広い画面は週（月曜始まり）、狭い画面は1日
+  const snapDays = narrow ? 1 : 7;
   const step = allDay ? 1440 : STEP;
   const slots = allDay ? 1 : SLOTS;
   const row = allDay ? 64 : coarse ? 44 : 24;
@@ -308,12 +307,13 @@ export function WeekCalendar(props: {
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || !initialized.current) return;
+    firstRef.current = alignIndex(firstRef.current, snapDays);
     el.scrollLeft = firstRef.current * dayWidth;
     if (prevRow.current !== row) {
       el.scrollTop = (el.scrollTop * row) / prevRow.current;
       prevRow.current = row;
     }
-  }, [dayWidth, row]);
+  }, [dayWidth, row, snapDays]);
 
   // 日数を追加した後に、予約していた位置へ移動する
   useLayoutEffect(() => {
@@ -338,7 +338,7 @@ export function WeekCalendar(props: {
   function goTo(idx: number) {
     const el = scrollRef.current;
     if (!el) return;
-    const target = Math.max(0, idx);
+    const target = alignIndex(idx, snapDays);
     if (target + visible > count) {
       pendingIndex.current = target;
       setCount(target + visible + CHUNK);
@@ -346,6 +346,40 @@ export function WeekCalendar(props: {
     }
     el.scrollLeft = target * dayWidth;
   }
+
+  // 広い画面のトラックパッド・ホイールの横スクロールは、1回の操作（慣性を含む）で1週ずつ移動する
+  // CSSのスナップだけでは、小さな操作で元の週に戻り、大きな操作で数週進むため
+  const goToRef = useRef(goTo);
+  goToRef.current = goTo;
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el || narrow !== false) return;
+    let acc = 0;
+    let locked = false;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    const onWheel = (e: WheelEvent) => {
+      // 縦方向が主の操作（通常のホイール・縦スクロール）はそのまま。Shift+ホイールは横として扱う
+      const dx = e.shiftKey && e.deltaX === 0 ? e.deltaY : e.deltaX;
+      if (Math.abs(dx) <= Math.abs(e.shiftKey ? 0 : e.deltaY)) return;
+      e.preventDefault();
+      if (gesture.current?.active) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        acc = 0;
+        locked = false;
+      }, 200);
+      if (locked) return;
+      acc += dx;
+      if (Math.abs(acc) < 30) return;
+      locked = true;
+      goToRef.current(firstRef.current + (acc > 0 ? 7 : -7));
+    };
+    el.addEventListener("wheel", onWheel, { passive: false });
+    return () => {
+      el.removeEventListener("wheel", onWheel);
+      if (timer) clearTimeout(timer);
+    };
+  }, [narrow]);
 
   const firstDay = days[Math.min(first, days.length - 1)];
   const lastDay = addDays(firstDay, visible - 1);
@@ -392,8 +426,8 @@ export function WeekCalendar(props: {
     cleanup: () => void;
   };
   const gesture = useRef<Gesture | null>(null);
-  const geo = useRef({ dayWidth, row, count, start, tz, nowMinute, step, slots, allDay });
-  geo.current = { dayWidth, row, count, start, tz, nowMinute, step, slots, allDay };
+  const geo = useRef({ dayWidth, row, count, start, tz, nowMinute, step, slots, allDay, snapDays });
+  geo.current = { dayWidth, row, count, start, tz, nowMinute, step, slots, allDay, snapDays };
 
   // 表示領域内の座標から枠を求める（候補・予定の上でも同じ）
   const cellAt = (x: number, y: number): CellPos => {
@@ -438,12 +472,13 @@ export function WeekCalendar(props: {
     if (g.y < b.top + HEAD_H + EDGE) el.scrollTop -= 8;
     else if (g.y > b.bottom - EDGE) el.scrollTop += 8;
     const t = performance.now();
-    if (t - g.lastH > 350) {
+    // 週単位の移動は間隔を長くし、行き過ぎを防ぐ
+    if (t - g.lastH > (geo.current.snapDays > 1 ? 700 : 350)) {
       if (g.x < b.left + TIME_W + EDGE && el.scrollLeft > 0) {
-        el.scrollLeft -= geo.current.dayWidth;
+        el.scrollLeft -= geo.current.dayWidth * geo.current.snapDays;
         g.lastH = t;
       } else if (g.x > b.right - EDGE) {
-        el.scrollLeft += geo.current.dayWidth;
+        el.scrollLeft += geo.current.dayWidth * geo.current.snapDays;
         g.lastH = t;
       }
     }
@@ -585,8 +620,9 @@ export function WeekCalendar(props: {
     // 移動先の枠が表示範囲に収まるようにスクロールしてからフォーカスする
     const el = scrollRef.current;
     if (el) {
+      // 広い画面は移動先を含む週、狭い画面は移動先が端に来る位置へ
       if (d < firstRef.current) goTo(d);
-      else if (d >= firstRef.current + visible) goTo(d - visible + 1);
+      else if (d >= firstRef.current + visible) goTo(narrow ? d - visible + 1 : d);
       const top = s * row;
       const viewH = el.clientHeight - 34;
       if (top < el.scrollTop) el.scrollTop = top;
@@ -624,6 +660,15 @@ export function WeekCalendar(props: {
   );
 
   const inView = items.filter((it) => it.start < rangeMax && it.end > rangeMin).length;
+  // 年月表示から開く日付選択。年の選択肢は今年の翌年と、候補の最も遅い年まで
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const pickerId = useId();
+  const monthRef = useRef<HTMLButtonElement>(null);
+  const closePicker = useCallback((restoreFocus: boolean) => {
+    setPickerOpen(false);
+    if (restoreFocus) monthRef.current?.focus();
+  }, []);
+  const maxYear = Math.max(today.y + 1, ...items.map((i) => civilOf(i.end, tz).y));
   const monthLabel =
     firstDay.y === lastDay.y && firstDay.m === lastDay.m
       ? `${firstDay.y}年${firstDay.m}月`
@@ -632,24 +677,41 @@ export function WeekCalendar(props: {
         : `${firstDay.y}年${firstDay.m}月–${lastDay.y}年${lastDay.m}月`;
 
   return (
-    <div className={`cal${allDay ? " cal-all-day" : ""}${dragRect ? " cal-dragging" : ""}`}>
+    <div className={`cal${allDay ? " cal-all-day" : ""}${narrow ? "" : " cal-wide"}${dragRect ? " cal-dragging" : ""}`}>
       <div className="cal-nav">
-        <button type="button" className="secondary" onClick={() => goTo(first - visible)} disabled={first === 0} aria-label="前の期間">
-          ←
+        <button type="button" className="secondary" onClick={() => goTo(dayDiff(start, today))}>
+          今日
         </button>
         <button
           type="button"
-          className="secondary"
-          onClick={() => goTo(dayDiff(start, narrow ? today : startOfWeek(today)))}
+          ref={monthRef}
+          className="cal-month"
+          aria-expanded={pickerOpen}
+          aria-controls={pickerOpen ? pickerId : undefined}
+          aria-haspopup="dialog"
+          onClick={() => setPickerOpen((o) => !o)}
         >
-          今日
+          <span aria-live="polite">{monthLabel}</span>
+          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden focusable={false}>
+            <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
-        <button type="button" className="secondary" onClick={() => goTo(first + visible)} aria-label="次の期間">
-          →
-        </button>
-        <span className="cal-month" aria-live="polite">
-          {monthLabel}
-        </span>
+        {pickerOpen && (
+          <MonthPicker
+            id={pickerId}
+            min={start}
+            maxYear={maxYear}
+            today={today}
+            viewFrom={firstDay}
+            viewTo={lastDay}
+            toggleRef={monthRef}
+            onClose={closePicker}
+            onPick={(d) => {
+              goTo(dayDiff(start, d));
+              closePicker(true);
+            }}
+          />
+        )}
         {itemCountLabel && items.length > 0 && (
           <span className="cal-count" aria-label={`この期間の${itemCountLabel} ${inView}件（全${items.length}件）`}>
             {itemCountLabel} {inView}/{items.length}件
