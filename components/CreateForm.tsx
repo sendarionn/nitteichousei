@@ -1,9 +1,9 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { formatDuration, formatRange, formatTime, overlaps } from "@/lib/time.ts";
-import { DEFAULT_TITLE, DURATIONS, MAX_FUTURE_MS } from "@/lib/validate.ts";
+import { DURATIONS, MAX_FUTURE_MS } from "@/lib/validate.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
@@ -16,6 +16,8 @@ export function CreateForm() {
   const router = useRouter();
   const [tz, setTz] = useState<string | null>(null);
   const [title, setTitle] = useState("");
+  const [titleMissing, setTitleMissing] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
   const [duration, setDuration] = useState(60);
   const [starts, setStarts] = useState<number[]>([]);
   const [message, setMessage] = useState<string | null>(null);
@@ -71,6 +73,11 @@ export function CreateForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!title.trim()) {
+      setTitleMissing(true);
+      titleRef.current?.focus();
+      return setError("イベント名を入力してください");
+    }
     if (starts.length === 0) return setError("候補日時を1つ以上選択してください");
     setSubmitting(true);
     try {
@@ -97,9 +104,24 @@ export function CreateForm() {
     <form onSubmit={submit} noValidate>
       <div className="field">
         <label className="label" htmlFor="title">
-          イベント名
+          イベント名<span className="tag tag-required">必須</span>
         </label>
-        <input id="title" value={title} maxLength={100} placeholder={DEFAULT_TITLE} onChange={(e) => setTitle(e.target.value)} />
+        <input
+          id="title"
+          ref={titleRef}
+          value={title}
+          maxLength={100}
+          required
+          aria-required="true"
+          aria-invalid={titleMissing || undefined}
+          onChange={(e) => {
+            setTitle(e.target.value);
+            if (titleMissing && e.target.value.trim()) {
+              setTitleMissing(false);
+              setError(null);
+            }
+          }}
+        />
       </div>
       <div className="field">
         <label className="label" htmlFor="duration">

@@ -75,7 +75,7 @@ test("本番のDB接続は証明書検証を必須にする", () => {
 
 test("入力検証: 本文の型・ISO日時・1年先までの上限", () => {
   const now = new Date("2026-12-13T00:00:00Z");
-  const base = { durationMinutes: 60, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00.000Z"] };
+  const base = { title: "t", durationMinutes: 60, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00.000Z"] };
   assert.equal(parseNewEvent(base, now).starts.length, 1);
   for (const body of [null, [], "x", 1, true]) assert.throws(() => parseNewEvent(body, now), InputError);
   assert.throws(() => parseNewEvent({ ...base, durationMinutes: "60" }, now), InputError);

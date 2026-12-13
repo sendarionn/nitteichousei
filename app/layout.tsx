@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
-import Link from "next/link";
 import { connection } from "next/server";
+import { SiteFooter, SiteHeader } from "@/components/SiteChrome.tsx";
 import "./globals.css";
 
 export const metadata: Metadata = { title: "日程調整" };
-export const viewport: Viewport = { width: "device-width", initialScale: 1 };
+// 端末のライト・ダーク設定に追従する。配色は globals.css の prefers-color-scheme で切り替える
+export const viewport: Viewport = { width: "device-width", initialScale: 1, colorScheme: "light dark" };
 
 // CSP の nonce をリクエストごとに付けるため、全ページを動的に描画する（proxy.ts）
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -12,13 +13,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="ja">
       <body>
-        <header className="site-header">
-          <Link href="/">新しいイベントを作成</Link>
-        </header>
+        <SiteHeader />
         <main>{children}</main>
-        <footer className="site-footer">
-          <Link href="/privacy">プライバシーと削除</Link>
-        </footer>
+        <SiteFooter />
       </body>
     </html>
   );

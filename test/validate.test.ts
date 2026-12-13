@@ -23,17 +23,17 @@ test("イベント作成の入力検証", () => {
   assert.throws(() => parseNewEvent({ title: "a", durationMinutes: 60, timezone: "Asia/Tokyo", starts: ["2026-01-01T00:00:00Z"] }, now), InputError);
 });
 
-test("イベント名は任意。空欄・空白のみは既定名、101文字以上はエラー", () => {
+test("イベント名は必須。未指定・空欄・空白のみ・101文字以上はエラー", () => {
   const base = { durationMinutes: 60, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] };
-  assert.equal(parseNewEvent(base, now).title, "日程調整");
-  assert.equal(parseNewEvent({ ...base, title: "" }, now).title, "日程調整");
-  assert.equal(parseNewEvent({ ...base, title: " 　" }, now).title, "日程調整");
+  for (const title of [undefined, null, "", " ", " 　\t"]) {
+    assert.throws(() => parseNewEvent({ ...base, title }, now), (e: unknown) => e instanceof InputError && e.message === "イベント名を入力してください");
+  }
   assert.equal(parseNewEvent({ ...base, title: "定例" }, now).title, "定例");
   assert.equal(parseNewEvent({ ...base, title: "a".repeat(100) }, now).title.length, 100);
   assert.throws(() => parseNewEvent({ ...base, title: "a".repeat(101) }, now), InputError);
   // 説明は旧APIとの互換のため受け付ける
-  assert.equal(parseNewEvent({ ...base, description: "議題" }, now).description, "議題");
-  assert.equal(parseNewEvent(base, now).description, "");
+  assert.equal(parseNewEvent({ ...base, title: "定例", description: "議題" }, now).description, "議題");
+  assert.equal(parseNewEvent({ ...base, title: "定例" }, now).description, "");
 });
 
 test("参加者の登録: 名前必須、available 省略は未回答", () => {

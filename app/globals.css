@@ -1,13 +1,36 @@
-/* 配色は白・黒・グレーのみ。状態は濃淡に加えて文字・記号・枠線で示す */
+/* 配色は白・黒・グレーのみ。状態は濃淡に加えて文字・記号・枠線で示す
+   端末のライト・ダーク設定に prefers-color-scheme で追従する（CSSのみのため読み込み時のちらつきがない） */
 :root {
   --fg: #111111;
+  --on-fg: #ffffff; /* --fg を背景にしたときの文字色 */
   --muted: #5c5c5c; /* 白地でコントラスト比 6.6:1 */
+  --soft: #333333; /* 未選択候補・予定ありの文字 */
   --line: #d4d4d4;
   --line-strong: #8a8a8a;
   --subtle: #f2f2f2;
+  --past: #ececec;
+  --busy-a: #d6d6d6;
+  --busy-b: #f4f4f4;
+  --busy-label: rgba(255, 255, 255, 0.85);
   --bg: #ffffff;
   --radius: 6px;
-  color-scheme: light;
+  color-scheme: light dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --fg: #ececec;
+    --on-fg: #121212;
+    --muted: #a6a6a6; /* 背景 #121212 でコントラスト比 7.7:1 */
+    --soft: #d4d4d4;
+    --line: #333333;
+    --line-strong: #7a7a7a;
+    --subtle: #242424;
+    --past: #2c2c2c;
+    --busy-a: #4a4a4a;
+    --busy-b: #1e1e1e;
+    --busy-label: rgba(18, 18, 18, 0.85);
+    --bg: #121212;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -68,13 +91,15 @@ input, textarea, select {
 }
 select { width: auto; min-width: 10rem; }
 
-/* フォーカスは黒の枠線＋白の余白で、黒地の要素上でも見えるようにする */
+/* フォーカスは文字色の枠線＋背景色の余白で、黒地の要素上でも見えるようにする */
 :focus-visible {
   outline: 2px solid var(--fg);
   outline-offset: 2px;
   box-shadow: 0 0 0 2px var(--bg);
 }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 1px; }
+input[aria-invalid="true"] { border: 2px solid var(--fg); }
+.tag-required { margin: 0 0 0 6px; font-weight: 400; }
 
 button { font: inherit; cursor: pointer; color: inherit; }
 button:disabled { cursor: not-allowed; }
@@ -83,7 +108,7 @@ button:disabled { cursor: not-allowed; }
   padding: 10px 20px;
   min-height: 44px;
 }
-.primary { background: var(--fg); color: #fff; border: 1px solid var(--fg); font-weight: 600; }
+.primary { background: var(--fg); color: var(--on-fg); border: 1px solid var(--fg); font-weight: 600; }
 .secondary { background: var(--bg); color: var(--fg); border: 1px solid var(--fg); }
 .primary:disabled, .secondary:disabled {
   background: var(--subtle);
@@ -149,7 +174,7 @@ button:disabled { cursor: not-allowed; }
   touch-action: manipulation;
 }
 .view-switch button + button { border-left: 1px solid var(--fg); }
-.view-switch button.on { background: var(--fg); color: #fff; font-weight: 600; }
+.view-switch button.on { background: var(--fg); color: var(--on-fg); font-weight: 600; }
 .view-pane { position: relative; }
 .view-hidden { position: absolute; top: 0; left: 0; right: 0; height: 0; overflow: hidden; visibility: hidden; }
 
@@ -225,8 +250,8 @@ button:disabled { cursor: not-allowed; }
   button.cal-cell:not(.cal-past):hover { background: var(--subtle); }
 }
 button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
-/* 選択不可（過去）は薄いグレー */
-.cal-cell.cal-past { background: #ececec; cursor: not-allowed; }
+/* 選択不可（過去）はグレー */
+.cal-cell.cal-past { background: var(--past); cursor: not-allowed; }
 /* Googleカレンダーの予定あり: グレーの斜線と文言。候補選択を妨げない */
 .cal-busy {
   position: absolute;
@@ -234,13 +259,13 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   right: 0;
   z-index: 1;
   pointer-events: none;
-  background: repeating-linear-gradient(135deg, #d6d6d6 0 3px, #f4f4f4 3px 7px);
+  background: repeating-linear-gradient(135deg, var(--busy-a) 0 3px, var(--busy-b) 3px 7px);
   border-left: 3px solid var(--line-strong);
   font-size: 0.7rem;
-  color: #333;
+  color: var(--soft);
   overflow: hidden;
 }
-.cal-busy span { padding: 1px 4px; background: rgba(255, 255, 255, 0.85); }
+.cal-busy span { padding: 1px 4px; background: var(--busy-label); }
 /* 予定ありの右端に置くGoogleカレンダーの確認リンク */
 .cal-busy-link {
   position: absolute;
@@ -262,7 +287,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   touch-action: manipulation;
 }
 @media (hover: hover) {
-  .cal-busy-link:hover { background: var(--fg); color: #fff; }
+  .cal-busy-link:hover { background: var(--fg); color: var(--on-fg); }
 }
 .cal-busy-link:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .cal-item {
@@ -284,13 +309,13 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 }
 .cal-item-text, .cal-item-sub { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cal-item-sub { font-weight: 400; }
-/* 未選択の候補: 白地にグレーの枠線 */
-.cal-candidate { background: var(--bg); color: #333; border: 1px solid var(--line-strong); }
+/* 未選択の候補: 背景色にグレーの枠線 */
+.cal-candidate { background: var(--bg); color: var(--soft); border: 1px solid var(--line-strong); }
 @media (hover: hover) {
   button.cal-candidate:hover { border-color: var(--fg); color: var(--fg); }
 }
-/* 選択済み: 黒地・白文字・✓ */
-.cal-selected { background: var(--fg); color: #fff; border: 1px solid var(--fg); font-weight: 700; }
+/* 選択済み: 文字色の地・反対色の文字・✓ */
+.cal-selected { background: var(--fg); color: var(--on-fg); border: 1px solid var(--fg); font-weight: 700; }
 /* 最多: 二重枠・★・太字（選択済みと重なっても枠で識別できる） */
 .cal-best { font-weight: 700; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
 
@@ -360,7 +385,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   font-size: 1rem;
   touch-action: manipulation;
 }
-.self-mark.on { background: var(--fg); border-color: var(--fg); color: #fff; font-weight: 700; }
+.self-mark.on { background: var(--fg); border-color: var(--fg); color: var(--on-fg); font-weight: 700; }
 @media (hover: hover) {
   .self-mark:not(.on):hover { border-color: var(--fg); }
 }
@@ -407,7 +432,43 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   color: var(--fg);
 }
 
+/* ランディングページ: ヘッダーなし・中央揃え */
+.landing { max-width: 640px; margin: 0 auto; padding: 48px 0 0; text-align: center; }
+.landing h1 { font-size: 1.75rem; margin: 0 0 24px; }
+.landing-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18rem;
+  min-height: 56px;
+  padding: 14px 32px;
+  font-size: 1.1rem;
+  text-decoration: none;
+}
+.landing-note { margin: 12px 0 0; font-size: 0.9rem; color: var(--muted); }
+.landing hr { border: 0; border-top: 1px solid var(--line); margin: 48px 0 32px; }
+.landing h2 { margin: 0 0 24px; }
+.steps { list-style: none; padding: 0; margin: 0; display: flex; justify-content: center; align-items: center; gap: 12px; }
+.steps li { display: flex; align-items: center; gap: 12px; }
+.step { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 9rem; font-weight: 600; font-size: 0.95rem; }
+.steps-arrow { flex: none; color: var(--muted); }
+.landing-footer {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 64px 0 0;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+  font-size: 0.85rem;
+}
+.landing-footer a { color: var(--muted); }
+
 @media (max-width: 640px) {
+  .landing { padding-top: 32px; }
+  .landing-cta { width: 100%; min-width: 0; }
+  .steps, .steps li { flex-direction: column; }
+  .steps-arrow { transform: rotate(90deg); }
   .site-header { padding: 12px 16px; }
   main { padding: 4px 16px 64px; }
   .cal-count { flex-basis: 100%; margin-left: 0; }

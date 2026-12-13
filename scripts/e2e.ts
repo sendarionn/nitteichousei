@@ -42,6 +42,20 @@ const created = await call("POST", "/api/events", {
 assert.equal(created.status, 201, created.text);
 const { id, adminToken } = created.json;
 console.log("作成", id);
+// イベント名は必須（未指定・空欄・空白のみは400）
+for (const title of [undefined, "", " 　"]) {
+  const r = await call("POST", "/api/events", { title, durationMinutes: 60, timezone: "Asia/Tokyo", starts: [day(3, 1)] });
+  assert.equal(r.status, 400, String(title));
+  assert.equal(r.json.error, "イベント名を入力してください");
+}
+// トップはランディングページ、作成画面は /new
+const landing = await call("GET", "/");
+assert.equal(landing.status, 200);
+for (const t of ["日程調整ツール", "新しいイベントを作成", "無料・登録不要", "使い方", "候補日時を選択", "共有・投票", "日時を確定", "プライバシーポリシー"]) assert.ok(landing.text.includes(t), t);
+assert.match(landing.text, /<a[^>]+href="\/new"[^>]*>新しいイベントを作成<\/a>/);
+const newPage = await call("GET", "/new");
+assert.equal(newPage.status, 200);
+assert.ok(newPage.text.includes("投票ページを作成"));
 
 const ev0 = (await call("GET", `/api/events/${id}`)).json;
 const [s1, s2, s3] = ev0.slots.map((s: any) => s.id);
@@ -148,13 +162,13 @@ console.log(`OK イベント ${id} の作成から削除まで完了`);
 // 12. セキュリティ: 不正な入力・権限・CSRF・応答内容
 const raw = (path: string, init: RequestInit) =>
   fetch(BASE + path, { redirect: "manual", ...init, headers: { "X-Real-IP": nextIp(), ...(init.headers as Record<string, string>) } });
-const ev2 = (await call("POST", "/api/events", { durationMinutes: 30, timezone: "Asia/Tokyo", starts: [day(5, 1), day(5, 2)] })).json;
-const ev3 = (await call("POST", "/api/events", { durationMinutes: 30, timezone: "Asia/Tokyo", starts: [day(6, 1)] })).json;
+const ev2 = (await call("POST", "/api/events", { title: "E2E 2", durationMinutes: 30, timezone: "Asia/Tokyo", starts: [day(5, 1), day(5, 2)] })).json;
+const ev3 = (await call("POST", "/api/events", { title: "E2E 3", durationMinutes: 30, timezone: "Asia/Tokyo", starts: [day(6, 1)] })).json;
 const e2 = (await call("GET", `/api/events/${ev2.id}`)).json;
 const e3 = (await call("GET", `/api/events/${ev3.id}`)).json;
 
 // 不正なJSON・型・Content-Type・日時
-const evil = { durationMinutes: 60, timezone: "Asia/Tokyo", starts: [day(3, 1)] };
+const evil = { title: "E2E evil", durationMinutes: 60, timezone: "Asia/Tokyo", starts: [day(3, 1)] };
 assert.equal((await raw("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{bad" })).status, 400);
 assert.equal((await call("POST", "/api/events", [evil])).status, 400);
 assert.equal((await call("POST", "/api/events", { ...evil, durationMinutes: "60" })).status, 400);

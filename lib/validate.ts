@@ -6,9 +6,6 @@ export const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240];
 export const MAX_SLOTS = 100;
 // 候補日時は作成時から1年先まで（保存期間の起点が遠い将来になり、データが長く残ることを防ぐ）
 export const MAX_FUTURE_MS = 365 * 24 * 3600_000;
-// イベント名を空欄で作成したときに保存する名前
-export const DEFAULT_TITLE = "日程調整";
-
 function str(v: unknown, field: string, max: number, required: boolean): string {
   if (v === undefined || v === null) v = "";
   if (typeof v !== "string") throw new InputError(`${field}が不正です`);
@@ -47,7 +44,7 @@ export type NewEventInput = {
 
 export function parseNewEvent(body: unknown, now = new Date()): NewEventInput {
   const b = obj(body);
-  const title = str(b.title, "イベント名", 100, false) || DEFAULT_TITLE;
+  const title = str(b.title, "イベント名", 100, true);
   const description = str(b.description, "説明", 2000, false);
   const durationMinutes = b.durationMinutes;
   if (typeof durationMinutes !== "number" || !DURATIONS.includes(durationMinutes)) throw new InputError("所要時間が不正です");
