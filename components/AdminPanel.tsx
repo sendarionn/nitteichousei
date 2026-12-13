@@ -72,30 +72,28 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
         <ViewSwitch
           page="admin"
           calendar={
-            <>
-              <GoogleBar google={google} />
-              <WeekCalendar
-                tz={ev.timezone}
-                allDay={ev.allDay}
-                initialDate={new Date(ev.slots[0].start)}
-                busy={viewBusy}
-                itemCountLabel="候補"
-                onRangeChange={(min, max) => setViewRange({ min, max })}
-                items={ev.slots.map((s) => ({
-                  key: s.id,
-                  start: new Date(s.start),
-                  end: new Date(s.end),
-                  text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
-                  sub: `${t[s.id]}人${isBusy(s, viewBusy) ? "・予定あり" : ""}`,
-                  tone: s.id === selected ? "selected" : "candidate",
-                  heat: heatLevel(t[s.id], ev.participants.length),
-                  best: best.has(s.id),
-                  pressed: s.id === selected,
-                  ariaLabel: `${formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay)} 参加${t[s.id]}人${best.has(s.id) ? "、最多" : ""}を確定候補に選択`,
-                  onClick: () => setSelected(s.id),
-                }))}
-              />
-            </>
+            <WeekCalendar
+              toolbar={<GoogleBar google={google} />}
+              tz={ev.timezone}
+              allDay={ev.allDay}
+              initialDate={new Date(ev.slots[0].start)}
+              busy={viewBusy}
+              itemCountLabel="候補"
+              onRangeChange={(min, max) => setViewRange({ min, max })}
+              items={ev.slots.map((s) => ({
+                key: s.id,
+                start: new Date(s.start),
+                end: new Date(s.end),
+                text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
+                sub: `${t[s.id]}人${isBusy(s, viewBusy) ? "・予定あり" : ""}`,
+                tone: s.id === selected ? "selected" : "candidate",
+                heat: heatLevel(t[s.id], ev.participants.length),
+                best: best.has(s.id),
+                pressed: s.id === selected,
+                ariaLabel: `${formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay)} 参加${t[s.id]}人${best.has(s.id) ? "、最多" : ""}を確定候補に選択`,
+                onClick: () => setSelected(s.id),
+              }))}
+            />
           }
           table={<ResultsTable ev={ev} />}
         />

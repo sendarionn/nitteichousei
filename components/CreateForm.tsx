@@ -201,24 +201,22 @@ export function CreateForm() {
             <span key={minutes} style={{ left: durationPosition(minutes) }}>{formatDuration(minutes)}</span>
           ))}
         </div>
-        <div className="all-day-row">
-          <span>終日</span>
-          <button type="button" role="switch" aria-checked={allDay} className="all-day-switch" onClick={(event) => {
-            if (starts.length > 0) {
-              shake(event.currentTarget);
-              return setMessage("終日の設定を変更する前に候補日時を削除してください");
-            }
-            setAllDay((v) => !v);
-            setMessage(null);
-          }}><span /></button>
-        </div>
+        <label className="label all-day-label" htmlFor="all-day">終日</label>
+        <button id="all-day" type="button" role="switch" aria-checked={allDay} className="all-day-switch" onClick={(event) => {
+          if (starts.length > 0) {
+            shake(event.currentTarget);
+            return setMessage("終日の設定を変更する前に候補日時を削除してください");
+          }
+          setAllDay((v) => !v);
+          setMessage(null);
+        }}><span /></button>
       </div>
 
       <div className="field">
-        <span className="label">候補日時</span>
-        <GoogleBar google={google} beforeLeave={saveDraft} />
+        <span className="label">候補日時を選択</span>
         {tz && (
           <WeekCalendar
+            toolbar={<GoogleBar google={google} beforeLeave={saveDraft} />}
             tz={tz}
             allDay={allDay}
             busy={busy}

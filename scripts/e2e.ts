@@ -63,8 +63,9 @@ for (const title of [undefined, "", " 　"]) {
 // トップは作成フォームを含み、旧 /new はクエリを維持してトップへ転送する
 const landing = await call("GET", "/");
 assert.equal(landing.status, 200);
-for (const t of ["日程調整ツール", "無料・登録不要", "候補日時を選択", "共有・投票", "日時を確定", "イベント名", "所要時間", "候補日時", "プライバシーポリシー"]) assert.ok(landing.text.includes(t), t);
+for (const t of ["日程調整ツール", "イベント名", "所要時間", "終日", "候補日時を選択", "プライバシーポリシー"]) assert.ok(landing.text.includes(t), t);
 assert.equal(landing.text.includes('href="/new"'), false);
+assert.doesNotMatch(landing.text, /無料・登録不要|共有・投票|class="steps"/);
 const newPage = await call("GET", "/new");
 assert.equal(newPage.status, 307);
 assert.equal(new URL(newPage.headers.get("location")!, BASE).pathname, "/");

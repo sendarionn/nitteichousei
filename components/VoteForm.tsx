@@ -264,40 +264,38 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
       <ViewSwitch
         page="vote"
         calendar={
-          <>
-            <GoogleBar google={google} />
-            <WeekCalendar
-              tz={ev.timezone}
-              allDay={ev.allDay}
-              initialDate={new Date(ev.slots[0].start)}
-              busy={busy}
-              itemCountLabel="候補"
-              onRangeChange={(min, max) => setRange({ min, max })}
-              onRangePreview={setDrag}
-              onRangeCommit={commitRange}
-              items={ev.slots.map((s) => {
-                const on = selected.has(s.id);
-                const preview = drag ? rangeSelection(drag) : null;
-                const changing = preview?.ids.includes(s.id) && on !== preview.add;
-                const count = counts[s.id];
-                const conflict = connected && isBusy(s, busy);
-                const when = formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay);
-                return {
-                  key: s.id,
-                  start: new Date(s.start),
-                  end: new Date(s.end),
-                  text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
-                  sub: `${count}人${conflict ? "・予定あり" : ""}`,
-                  tone: on ? "selected" : "candidate",
-                  heat: heatLevel(count, Math.max(ev.participants.length, ...Object.values(counts))),
-                  preview: changing ? "change" : undefined,
-                  pressed: on,
-                  onClick: () => toggle(s.id),
-                  ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${conflict ? "、予定あり" : ""}`,
-                };
-              })}
-            />
-          </>
+          <WeekCalendar
+            toolbar={<GoogleBar google={google} />}
+            tz={ev.timezone}
+            allDay={ev.allDay}
+            initialDate={new Date(ev.slots[0].start)}
+            busy={busy}
+            itemCountLabel="候補"
+            onRangeChange={(min, max) => setRange({ min, max })}
+            onRangePreview={setDrag}
+            onRangeCommit={commitRange}
+            items={ev.slots.map((s) => {
+              const on = selected.has(s.id);
+              const preview = drag ? rangeSelection(drag) : null;
+              const changing = preview?.ids.includes(s.id) && on !== preview.add;
+              const count = counts[s.id];
+              const conflict = connected && isBusy(s, busy);
+              const when = formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay);
+              return {
+                key: s.id,
+                start: new Date(s.start),
+                end: new Date(s.end),
+                text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
+                sub: `${count}人${conflict ? "・予定あり" : ""}`,
+                tone: on ? "selected" : "candidate",
+                heat: heatLevel(count, Math.max(ev.participants.length, ...Object.values(counts))),
+                preview: changing ? "change" : undefined,
+                pressed: on,
+                onClick: () => toggle(s.id),
+                ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${conflict ? "、予定あり" : ""}`,
+              };
+            })}
+          />
         }
         table={
           <ResultsTable

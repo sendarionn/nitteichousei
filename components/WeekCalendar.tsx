@@ -223,6 +223,7 @@ const DayColumn = memo(
 
 // 縦は時刻、横は日付が連続するカレンダー。作成・投票・管理画面で共用する
 export function WeekCalendar(props: {
+  toolbar?: React.ReactNode;
   tz: string;
   initialDate?: Date;
   items: CalItem[];
@@ -662,6 +663,7 @@ export function WeekCalendar(props: {
 
   return (
     <div className={`cal${allDay ? " cal-all-day" : ""}${dragRect ? " cal-dragging" : ""}`}>
+      {props.toolbar}
       <div className="cal-nav">
         <button type="button" className="secondary" onClick={() => goTo(dayDiff(start, today))}>
           今日
