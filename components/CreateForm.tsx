@@ -22,7 +22,19 @@ function durationPosition(minutes: number) {
   return `${((minutes - minDuration) / (maxDuration - minDuration)) * 100}%`;
 }
 
+// 同じ操作を繰り返しても、対象の揺れだけを最初から再生する。
+function shake(target: Element | null | undefined) {
+  if (!target) return;
+  target.setAttribute("data-rejected", "");
+  const animation = target.getAnimations().find((a) => a instanceof CSSAnimation && a.animationName === "reject");
+  const clear = () => target.removeAttribute("data-rejected");
+  if (!animation) return clear();
+  animation.currentTime = 0;
+  animation.onfinish = animation.oncancel = clear;
+}
+
 export function CreateForm() {
+  const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
   const [tz, setTz] = useState<string | null>(null);
   const [title, setTitle] = useState("");
@@ -77,7 +89,9 @@ export function CreateForm() {
       setMessage("候補日時は1年先まで選択できます");
       return;
     }
-    if (!allDay && starts.some((s) => overlaps(t, t + ms, s, s + ms))) {
+    const conflict = !allDay ? starts.find((s) => overlaps(t, t + ms, s, s + ms)) : undefined;
+    if (conflict !== undefined) {
+      shake(formRef.current?.querySelector(`[data-item="${conflict}"]`));
       setMessage("既存の候補と重なるため追加できません");
       return;
     }
@@ -92,14 +106,12 @@ export function CreateForm() {
       const add = allDayStartsInRange(r, tz!).filter((t) => allDayEnd(t) > Date.now() && t <= Date.now() + MAX_FUTURE_MS && !starts.includes(t));
       return { remove: [] as number[], add: add.slice(0, Math.max(0, MAX_SLOTS - starts.length)) };
     }
-    return {
-      remove: [] as number[],
-      add: planAdd(starts, allDay ? allDayStartsInRange(r, tz!) : startsInRange(r, duration, tz!), ms, {
-        now: Date.now(),
-        maxFutureMs: MAX_FUTURE_MS,
-        maxSlots: MAX_SLOTS,
-      }).add,
-    };
+    const { add, overlap } = planAdd(starts, startsInRange(r, duration, tz!), ms, {
+      now: Date.now(),
+      maxFutureMs: MAX_FUTURE_MS,
+      maxSlots: MAX_SLOTS,
+    });
+    return { remove: [] as number[], add, overlap };
   }
 
   function commitRange(r: CalRange) {
@@ -107,7 +119,7 @@ export function CreateForm() {
     if (r.originKey === null && p.add.length > 0) usedDrag.current = true;
     setStarts(r.originKey !== null ? starts.filter((t) => !p.remove.includes(t)) : [...starts, ...p.add]);
     setDrag(null);
-    setMessage(null);
+    setMessage(p.overlap && !p.add.length ? "既存の候補と重なるため追加できません" : null);
   }
 
   async function submit(e: React.FormEvent) {
@@ -116,6 +128,7 @@ export function CreateForm() {
     if (!title.trim()) {
       setTitleMissing(true);
       titleRef.current?.focus();
+      shake(titleRef.current);
       return setError("イベント名を入力してください");
     }
     if (starts.length === 0) return setError("候補日時を1つ以上選択してください");
@@ -144,7 +157,7 @@ export function CreateForm() {
   }
 
   return (
-    <form onSubmit={submit} noValidate>
+    <form ref={formRef} onSubmit={submit} noValidate>
       <div className="field">
         <label className="label label-with-required" htmlFor="title">
           イベント名<span className="tag tag-required">必須</span>
@@ -190,8 +203,11 @@ export function CreateForm() {
         </div>
         <div className="all-day-row">
           <span>終日</span>
-          <button type="button" role="switch" aria-checked={allDay} className="all-day-switch" onClick={() => {
-            if (starts.length > 0) return setMessage("終日の設定を変更する前に候補日時を削除してください");
+          <button type="button" role="switch" aria-checked={allDay} className="all-day-switch" onClick={(event) => {
+            if (starts.length > 0) {
+              shake(event.currentTarget);
+              return setMessage("終日の設定を変更する前に候補日時を削除してください");
+            }
             setAllDay((v) => !v);
             setMessage(null);
           }}><span /></button>
@@ -234,7 +250,7 @@ export function CreateForm() {
             })()}
           />
         )}
-        {message && <p className="notice">{message}</p>}
+        {message && <p className="notice" role="alert">{message}</p>}
       </div>
 
       {tz && sorted.length > 0 && (

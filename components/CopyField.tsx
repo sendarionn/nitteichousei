@@ -1,10 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon } from "./icons.tsx";
 
 export function CopyField({ label, value, note, hideLabel }: { label: string; value: string; note?: string; hideLabel?: boolean }) {
-  const [copied, setCopied] = useState(false);
+  const [result, setResult] = useState<"copied" | "failed" | null>(null);
+  const timer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  const copied = result === "copied";
   return (
     <div className="field">
       <span className={hideLabel ? "visually-hidden" : "label"}>{label}</span>
@@ -13,17 +16,23 @@ export function CopyField({ label, value, note, hideLabel }: { label: string; va
         <button
           type="button"
           className="secondary icon-button"
+          data-copy={result}
           aria-label={`${label}をコピー`}
           onClick={async () => {
-            await navigator.clipboard?.writeText(value).catch(() => undefined);
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
+            try {
+              await navigator.clipboard.writeText(value);
+              setResult("copied");
+            } catch {
+              setResult("failed");
+            }
+            window.clearTimeout(timer.current);
+            timer.current = window.setTimeout(() => setResult(null), 1500);
           }}
         >
           {copied ? <CheckIcon /> : <CopyIcon />}
         </button>
         <span className="visually-hidden" role="status">
-          {copied ? "コピーしました" : ""}
+          {copied ? "コピーしました" : result === "failed" ? "コピーできませんでした" : ""}
         </span>
       </div>
       {note && <p className="hint">{note}</p>}

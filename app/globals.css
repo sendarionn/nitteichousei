@@ -126,6 +126,8 @@
   }
   .cal-scroll { background: var(--bg); }
   .pop-logo { color: var(--accent); }
+  .notice[role="alert"], [data-save="saved"] { color: var(--accent); }
+  [data-copy="failed"] { outline: 2px dashed var(--fg); outline-offset: 2px; }
 
   @media (prefers-reduced-motion: no-preference) {
     :is(button:enabled, .home-link, a.primary):not(.cal-cell, .cal-item) {
@@ -133,6 +135,13 @@
       &:active { scale: .97; }
       &.primary { transition: scale 180ms cubic-bezier(.2, .8, .35, 1.5); }
     }
+    [data-rejected], .error[role="alert"], [data-save="error"], [data-copy="failed"] {
+      animation: reject 200ms ease-out;
+    }
+    [data-save="saved"], [data-copy="copied"] svg, .confirmed .label {
+      animation: acknowledge 190ms ease-out;
+    }
+    .confirm-row { transition: background-color 150ms; }
     .cal-item, button.cal-cell {
       transition: background-color 130ms, color 130ms, border-color 130ms, scale 120ms;
     }
@@ -149,6 +158,17 @@
 .pop-logo { transform: rotate(-7deg); cursor: pointer; pointer-events: all; }
 @media (prefers-reduced-motion: no-preference) {
   .pop-logo { animation: peek 460ms ease-out both; }
+}
+@keyframes reject {
+  20% { translate: -3px; }
+  40% { translate: 3px; }
+  60% { translate: -2px; }
+  80% { translate: 2px; }
+}
+@keyframes acknowledge {
+  0% { translate: 0 2px; opacity: .75; }
+  45% { translate: 0 -2px; }
+  100% { translate: 0; opacity: 1; }
 }
 @keyframes peek {
   0%, 100% { transform: rotate(-7deg); }

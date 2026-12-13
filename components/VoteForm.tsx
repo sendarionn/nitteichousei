@@ -308,7 +308,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
       />
 
       <div className="vote-status">
-        <span role="status" className={save === "error" ? "error" : undefined}>
+        <span role="status" data-save={save} className={save === "error" ? "error" : undefined}>
           {status}
         </span>
         {save === "error" && (
