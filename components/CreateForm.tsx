@@ -331,7 +331,7 @@ export function CreateForm() {
       </div>
 
       {notice && (
-        <p className="selection-alert" data-overlap={notice.text === OVERLAP_MESSAGE} role="alert">
+        <p className="selection-alert" role="alert">
           {notice.text}
         </p>
       )}
