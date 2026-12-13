@@ -23,9 +23,9 @@ export type CalItem = {
   sub?: string;
   // ghost: 範囲選択中に追加される予定の候補
   tone: "selected" | "candidate" | "ghost";
-  // 参加人数が最多の候補。★で識別し、選択状態の太枠とは独立して示す
+  // 参加人数が最多の候補。時刻の位置を動かさない右上の★で示す
   best?: boolean;
-  // 参加人数の濃淡（0〜4）。指定すると背景を濃淡にし、選択状態は枠線と✓で示す
+  // 参加人数の濃淡（0〜4）。指定すると背景を濃淡にし、選択状態は太い一重枠で示す
   heat?: number;
   // 範囲選択中に状態が変わる予定（change）・削除される予定（remove）
   preview?: "change" | "remove";
@@ -166,15 +166,15 @@ const DayColumn = memo(
             const height = Math.max(px(it.end.getTime()) - top, p.row);
             const style = { top, height };
             const cls =
-              `cal-item cal-${it.tone}${it.best ? " cal-best" : ""}` +
+              `cal-item cal-${it.tone}` +
               (it.heat !== undefined ? ` cal-heat cal-heat-${it.heat}` : "") +
               (it.preview ? ` cal-preview-${it.preview}` : "");
             const body = (
               <>
                 <span className="cal-item-text">
-                  {it.best && "★ "}
                   {it.text}
                 </span>
+                {it.best && <span className="cal-best-mark" aria-hidden>★</span>}
                 {it.sub && <span className="cal-item-sub">{it.sub}</span>}
               </>
             );

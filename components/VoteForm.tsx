@@ -271,7 +271,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
                   key: s.id,
                   start: new Date(s.start),
                   end: new Date(s.end),
-                  text: `${on ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
+                  text: formatTime(new Date(s.start), ev.timezone),
                   sub: `${count}人${conflict ? "・予定あり" : ""}`,
                   tone: on ? "selected" : "candidate",
                   heat: heatLevel(count, Math.max(ev.participants.length, ...Object.values(counts))),

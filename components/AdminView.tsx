@@ -78,7 +78,7 @@ export function AdminView() {
         <h1>イベントが見つかりません</h1>
         <p>管理URLを確認してください。削除されたイベントは表示できません</p>
         <p>
-          <Link href="/new">イベントを作成</Link>
+          <Link href="/">イベントを作成</Link>
         </p>
       </>
     );
@@ -99,7 +99,7 @@ export function AdminView() {
       <>
         <h1>イベントを削除しました</h1>
         <p>
-          <Link href="/new">イベントを作成</Link>
+          <Link href="/">イベントを作成</Link>
         </p>
       </>
     );

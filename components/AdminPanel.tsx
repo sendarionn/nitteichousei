@@ -82,7 +82,7 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
                   key: s.id,
                   start: new Date(s.start),
                   end: new Date(s.end),
-                  text: `${s.id === selected ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
+                  text: formatTime(new Date(s.start), ev.timezone),
                   sub: `${t[s.id]}人${isBusy(s, viewBusy) ? "・予定あり" : ""}`,
                   tone: s.id === selected ? "selected" : "candidate",
                   heat: heatLevel(t[s.id], ev.participants.length),

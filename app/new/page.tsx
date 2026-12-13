@@ -1,13 +1,10 @@
-import type { Metadata } from "next";
-import { CreateForm } from "@/components/CreateForm.tsx";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = { title: "イベントを作成 - 日程調整" };
-
-export default function NewEventPage() {
-  return (
-    <>
-      <h1 className="new-title">イベントを作成</h1>
-      <CreateForm />
-    </>
-  );
+export default async function NewEventPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(await searchParams)) {
+    for (const item of Array.isArray(value) ? value : value === undefined ? [] : [value]) params.append(key, item);
+  }
+  const query = params.toString();
+  redirect(query ? `/?${query}` : "/");
 }

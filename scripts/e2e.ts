@@ -48,14 +48,17 @@ for (const title of [undefined, "", " 　"]) {
   assert.equal(r.status, 400, String(title));
   assert.equal(r.json.error, "イベント名を入力してください");
 }
-// トップはランディングページ、作成画面は /new
+// トップは作成フォームを含み、旧 /new はクエリを維持してトップへ転送する
 const landing = await call("GET", "/");
 assert.equal(landing.status, 200);
-for (const t of ["日程調整ツール", "新しいイベントを作成", "無料・登録不要", "使い方", "候補日時を選択", "共有・投票", "日時を確定", "プライバシーポリシー"]) assert.ok(landing.text.includes(t), t);
-assert.match(landing.text, /<a[^>]+href="\/new"[^>]*>新しいイベントを作成<\/a>/);
+for (const t of ["日程調整ツール", "無料・登録不要", "候補日時を選択", "共有・投票", "日時を確定", "イベント名", "所要時間", "候補日時", "プライバシーポリシー"]) assert.ok(landing.text.includes(t), t);
+assert.equal(landing.text.includes('href="/new"'), false);
 const newPage = await call("GET", "/new");
-assert.equal(newPage.status, 200);
-assert.ok(newPage.text.includes("イベント名"));
+assert.equal(newPage.status, 307);
+assert.equal(new URL(newPage.headers.get("location")!, BASE).pathname, "/");
+const oldGoogleReturn = await call("GET", "/new?google=denied");
+assert.equal(oldGoogleReturn.status, 307);
+assert.equal(new URL(oldGoogleReturn.headers.get("location")!, BASE).search, "?google=denied");
 
 const ev0 = (await call("GET", `/api/events/${id}`)).json;
 const [s1, s2, s3] = ev0.slots.map((s: any) => s.id);

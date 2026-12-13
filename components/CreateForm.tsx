@@ -177,7 +177,7 @@ export function CreateForm() {
               key: String(t),
               start: new Date(t),
               end: new Date(t + ms),
-              text: `✓ ${formatTime(new Date(t), tz)}`,
+              text: formatTime(new Date(t), tz),
               tone: "selected" as const,
               preview: p.remove.includes(t) ? ("remove" as const) : undefined,
               onClick: () => toggle(new Date(t)),

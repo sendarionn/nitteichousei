@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CreateForm } from "@/components/CreateForm.tsx";
 
 export const metadata: Metadata = { title: "日程調整ツール" };
 
@@ -63,12 +64,7 @@ export default function LandingPage() {
   return (
     <div className="landing">
       <h1>日程調整ツール</h1>
-      <Link href="/new" className="primary landing-cta">
-        新しいイベントを作成
-      </Link>
       <p className="landing-note">無料・登録不要</p>
-      <hr />
-      <h2>使い方</h2>
       <ol className="steps">
         {STEPS.map((s, i) => (
           <li key={s.label}>
@@ -80,6 +76,9 @@ export default function LandingPage() {
           </li>
         ))}
       </ol>
+      <div className="landing-form">
+        <CreateForm />
+      </div>
       <footer className="landing-footer">
         <Link href="/privacy">プライバシーポリシー</Link>
         {contact && (
