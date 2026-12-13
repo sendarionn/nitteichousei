@@ -23,7 +23,7 @@ export type CalItem = {
   sub?: string;
   // ghost: 範囲選択中に追加される予定の候補
   tone: "selected" | "candidate" | "ghost";
-  // 参加人数が最多の候補。選択状態と重なっても枠と★で識別する
+  // 参加人数が最多の候補。★で識別し、選択状態の太枠とは独立して示す
   best?: boolean;
   // 参加人数の濃淡（0〜4）。指定すると背景を濃淡にし、選択状態は枠線と✓で示す
   heat?: number;

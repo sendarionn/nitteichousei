@@ -36,3 +36,11 @@ export function TrashIcon() {
     </svg>
   );
 }
+
+export function HomeIcon() {
+  return (
+    <svg {...props} width={18} height={18}>
+      <path d="M3.5 10.5L12 3l8.5 7.5M6 9v11h12V9M10 20v-6h4v6" />
+    </svg>
+  );
+}

@@ -26,7 +26,6 @@ function tokenFromHash(): string {
 
 export function AdminView() {
   const [token, setToken] = useState("");
-  const [created, setCreated] = useState(false);
   const [origin, setOrigin] = useState("");
   const [state, setState] = useState<State>({ kind: "loading" });
   const [deleting, setDeleting] = useState(false);
@@ -48,12 +47,6 @@ export function AdminView() {
     const t = tokenFromHash();
     setToken(t);
     setOrigin(window.location.origin);
-    const url = new URL(window.location.href);
-    if (url.searchParams.get("created") === "1") {
-      setCreated(true);
-      url.searchParams.delete("created");
-      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
-    }
     void load(t);
     const onHash = () => {
       const nt = tokenFromHash();
@@ -120,7 +113,6 @@ export function AdminView() {
       <p className="meta">所要時間 {formatDuration(ev.durationMinutes)}</p>
       <TzNote tz={ev.timezone} />
 
-      {created && <p className="done">作成しました</p>}
       <section>
         <CopyField label="投票URL（共有用）" value={`${origin}/e/${ev.id}`} />
         <CopyField

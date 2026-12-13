@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { HomeIcon } from "./icons.tsx";
 
 // ランディングページ（/）ではヘッダー・共通フッターを出さない。作成画面では見出しと重なるためヘッダーを出さない
 export function SiteHeader() {
@@ -9,7 +10,10 @@ export function SiteHeader() {
   if (path === "/" || path === "/new") return null;
   return (
     <header className="site-header">
-      <Link href="/new">新しいイベントを作成</Link>
+      <Link href="/new" className="home-link">
+        <HomeIcon />
+        新しいイベントを作成
+      </Link>
     </header>
   );
 }

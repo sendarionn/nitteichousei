@@ -49,7 +49,23 @@ body {
   margin: 0 auto;
   padding: 16px 20px;
 }
-.site-header a { color: var(--fg); text-decoration: none; font-weight: 600; }
+.site-header .home-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 7px 12px;
+  color: var(--fg);
+  background: var(--subtle);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+@media (hover: hover) {
+  .site-header .home-link:hover { background: var(--bg); border-color: var(--fg); }
+}
 
 main {
   max-width: 880px;
@@ -334,11 +350,11 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-item-text, .cal-item-sub { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cal-item-sub { font-weight: 400; }
 /* ヒートマップ: 0人も候補の枠を残し、ライトは暗く、ダークは明るくする */
-.cal-heat.cal-heat-0 { background: var(--bg); }
-.cal-heat.cal-heat-1 { background: #e5e5e5; color: #111; }
-.cal-heat.cal-heat-2 { background: #bdbdbd; color: #111; }
-.cal-heat.cal-heat-3 { background: #777; color: #fff; }
-.cal-heat.cal-heat-4 { background: #333; color: #fff; }
+.cal-item.cal-heat.cal-heat-0 { background: var(--bg); color: var(--fg); }
+.cal-item.cal-heat.cal-heat-1 { background: #e5e5e5; color: #111; }
+.cal-item.cal-heat.cal-heat-2 { background: #bdbdbd; color: #111; }
+.cal-item.cal-heat.cal-heat-3 { background: #777; color: #fff; }
+.cal-item.cal-heat.cal-heat-4 { background: #333; color: #fff; }
 .cal-heat.cal-selected { border: 3px solid var(--fg); padding: 0 2px; font-weight: 700; }
 .cal-ghost { background: var(--subtle); color: var(--fg); border: 2px dashed var(--fg); }
 .cal-preview-change { outline: 2px dashed var(--fg); outline-offset: -4px; }
@@ -346,10 +362,11 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-range { position: absolute; left: 0; right: 0; z-index: 3; pointer-events: none; border: 2px dashed var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent); }
 .cal-dragging .cal-scroll { scroll-snap-type: none; }
 @media (prefers-color-scheme: dark) {
-  .cal-heat.cal-heat-1 { background: #292929; color: #eee; }
-  .cal-heat.cal-heat-2 { background: #4f4f4f; color: #fff; }
-  .cal-heat.cal-heat-3 { background: #898989; color: #111; }
-  .cal-heat.cal-heat-4 { background: #c7c7c7; color: #111; }
+  .cal-item.cal-heat.cal-heat-0 { background: var(--bg); color: var(--fg); }
+  .cal-item.cal-heat.cal-heat-1 { background: #292929; color: #eee; }
+  .cal-item.cal-heat.cal-heat-2 { background: #4f4f4f; color: #fff; }
+  .cal-item.cal-heat.cal-heat-3 { background: #898989; color: #111; }
+  .cal-item.cal-heat.cal-heat-4 { background: #c7c7c7; color: #111; }
 }
 /* 未選択の候補: 背景色にグレーの枠線 */
 .cal-candidate { background: var(--bg); color: var(--soft); border: 1px solid var(--line-strong); }
@@ -358,8 +375,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 }
 /* 選択済み: 文字色の地・反対色の文字・✓ */
 .cal-selected { background: var(--fg); color: var(--on-fg); border: 1px solid var(--fg); font-weight: 700; }
-/* 最多: 二重枠・★・太字（選択済みと重なっても枠で識別できる） */
-.cal-best { font-weight: 700; box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+/* 最多候補は枠や太字を追加せず、項目内の★とヒートマップで示す */
 
 /* 選択中の候補 */
 .slot-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }

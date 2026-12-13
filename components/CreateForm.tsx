@@ -116,7 +116,7 @@ export function CreateForm() {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? "作成できませんでした");
-      router.push(`/admin?created=1#${j.adminToken}`);
+      router.push(`/admin#${j.adminToken}`);
     } catch (err) {
       setError((err as Error).message);
       setSubmitting(false);
