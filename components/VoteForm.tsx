@@ -13,6 +13,8 @@ import { TrashIcon } from "./icons.tsx";
 import { ResultsTable } from "./ResultsTable.tsx";
 import { ViewSwitch } from "./ViewSwitch.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
+import type { CalRange } from "./WeekCalendar.tsx";
+import { heatLevel, intersectsRange, rangeWindows } from "@/lib/range-select.ts";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -33,6 +35,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
+  const [drag, setDrag] = useState<CalRange | null>(null);
   const google = useGoogle();
   const [range, setRange] = useState<{ min: Date; max: Date } | null>(null);
   const busy = useBusy(google, range);
@@ -115,6 +118,22 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     if (next.has(slotId)) next.delete(slotId);
     else next.add(slotId);
     setSelected(next);
+    if (creds) queueSave([...next]);
+  }
+
+  function rangeSelection(r: CalRange) {
+    const add = r.originKey !== null && !selected.has(r.originKey);
+    const windows = rangeWindows(r, ev.timezone);
+    const ids = ev.slots.filter((s) => intersectsRange(new Date(s.start).getTime(), new Date(s.end).getTime(), windows)).map((s) => s.id);
+    return { add, ids };
+  }
+
+  function commitRange(r: CalRange) {
+    const { add, ids } = rangeSelection(r);
+    const next = new Set(selected);
+    for (const id of ids) add ? next.add(id) : next.delete(id);
+    setSelected(next);
+    setDrag(null);
     if (creds) queueSave([...next]);
   }
 
@@ -239,8 +258,12 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
               busy={busy}
               itemCountLabel="候補"
               onRangeChange={(min, max) => setRange({ min, max })}
+              onRangePreview={setDrag}
+              onRangeCommit={commitRange}
               items={ev.slots.map((s) => {
                 const on = selected.has(s.id);
+                const preview = drag ? rangeSelection(drag) : null;
+                const changing = preview?.ids.includes(s.id) && on !== preview.add;
                 const count = counts[s.id];
                 const conflict = connected && isBusy(s, busy);
                 const when = formatRange(new Date(s.start), new Date(s.end), ev.timezone);
@@ -251,6 +274,8 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
                   text: `${on ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
                   sub: `${count}人${conflict ? "・予定あり" : ""}`,
                   tone: on ? "selected" : "candidate",
+                  heat: heatLevel(count, Math.max(ev.participants.length, ...Object.values(counts))),
+                  preview: changing ? "change" : undefined,
                   pressed: on,
                   onClick: () => toggle(s.id),
                   ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${conflict ? "、予定あり" : ""}`,

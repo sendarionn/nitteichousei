@@ -9,6 +9,7 @@ import { GoogleBar } from "./GoogleBar.tsx";
 import { ResultsTable } from "./ResultsTable.tsx";
 import { ViewSwitch } from "./ViewSwitch.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
+import { heatLevel } from "@/lib/range-select.ts";
 
 // 投票状況（カレンダー・一覧表）と開催日時の確定。最多の候補を初期選択にするが、確定は主催者が行う
 // 一覧表は閲覧専用で、管理権限では参加者の回答を編集しない
@@ -84,6 +85,7 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
                   text: `${s.id === selected ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
                   sub: `${t[s.id]}人${isBusy(s, viewBusy) ? "・予定あり" : ""}`,
                   tone: s.id === selected ? "selected" : "candidate",
+                  heat: heatLevel(t[s.id], ev.participants.length),
                   best: best.has(s.id),
                   pressed: s.id === selected,
                   ariaLabel: `${formatRange(new Date(s.start), new Date(s.end), ev.timezone)} 参加${t[s.id]}人${best.has(s.id) ? "、最多" : ""}を確定候補に選択`,

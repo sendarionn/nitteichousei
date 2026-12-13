@@ -329,6 +329,24 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 }
 .cal-item-text, .cal-item-sub { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cal-item-sub { font-weight: 400; }
+/* ヒートマップ: 0人も候補の枠を残し、ライトは暗く、ダークは明るくする */
+.cal-heat.cal-heat-0 { background: var(--bg); }
+.cal-heat.cal-heat-1 { background: #e5e5e5; color: #111; }
+.cal-heat.cal-heat-2 { background: #bdbdbd; color: #111; }
+.cal-heat.cal-heat-3 { background: #777; color: #fff; }
+.cal-heat.cal-heat-4 { background: #333; color: #fff; }
+.cal-heat.cal-selected { border: 3px solid var(--fg); padding: 0 2px; font-weight: 700; }
+.cal-ghost { background: var(--subtle); color: var(--fg); border: 2px dashed var(--fg); }
+.cal-preview-change { outline: 2px dashed var(--fg); outline-offset: -4px; }
+.cal-preview-remove { opacity: 0.45; text-decoration: line-through; }
+.cal-range { position: absolute; left: 0; right: 0; z-index: 3; pointer-events: none; border: 2px dashed var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent); }
+.cal-dragging .cal-scroll { scroll-snap-type: none; }
+@media (prefers-color-scheme: dark) {
+  .cal-heat.cal-heat-1 { background: #292929; color: #eee; }
+  .cal-heat.cal-heat-2 { background: #4f4f4f; color: #fff; }
+  .cal-heat.cal-heat-3 { background: #898989; color: #111; }
+  .cal-heat.cal-heat-4 { background: #c7c7c7; color: #111; }
+}
 /* 未選択の候補: 背景色にグレーの枠線 */
 .cal-candidate { background: var(--bg); color: var(--soft); border: 1px solid var(--line-strong); }
 @media (hover: hover) {

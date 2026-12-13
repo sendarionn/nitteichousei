@@ -13,6 +13,7 @@ import {
 } from "@/lib/time.ts";
 import type { Busy } from "@/lib/types.ts";
 import { googleCalendarDayUrl } from "@/lib/calendar-links.ts";
+import { normalizeRect, rectToRange, type CellPos, type CellRect, type DayRange } from "@/lib/range-select.ts";
 
 export type CalItem = {
   key: string;
@@ -20,9 +21,14 @@ export type CalItem = {
   end: Date;
   text: string;
   sub?: string;
-  tone: "selected" | "candidate";
+  // ghost: 範囲選択中に追加される予定の候補
+  tone: "selected" | "candidate" | "ghost";
   // 参加人数が最多の候補。選択状態と重なっても枠と★で識別する
   best?: boolean;
+  // 参加人数の濃淡（0〜4）。指定すると背景を濃淡にし、選択状態は枠線と✓で示す
+  heat?: number;
+  // 範囲選択中に状態が変わる予定（change）・削除される予定（remove）
+  preview?: "change" | "remove";
   pressed?: boolean;
   onClick?: () => void;
   ariaLabel?: string;
@@ -35,6 +41,13 @@ const INITIAL_HOUR = 8;
 const CHUNK = 28; // 右端に近づいたときに追加する日数
 const RENDER_MARGIN = 7; // 表示範囲の前後で枠を描画する日数
 const DAY_MS = 86400_000;
+const HEAD_H = 34; // 日付見出しの高さ(px)
+const LONG_PRESS_MS = 450; // タッチ操作で範囲選択を始めるまでの長押し時間
+const MOVE_TOL = 8; // 長押しの判定中に許す指の移動(px)。超えたらスクロールとして扱う
+const EDGE = 28; // 範囲選択中に自動スクロールする表示領域の端の幅(px)
+
+// ドラッグで選んだ範囲。originKey はドラッグを始めた候補（枠から始めた場合は null）
+export type CalRange = DayRange & { originKey: string | null };
 
 // 判定前は null（サーバー描画と初回描画で一致させ、判定後に配置を決める）
 function useMedia(query: string): boolean | null {
@@ -75,6 +88,7 @@ type DayProps = {
   itemsSig: string;
   busy: [number, number][];
   busySig: string;
+  sel: [number, number] | null; // 範囲選択中の枠（開始・終了。終了は含む）
   onCell: (start: Date) => void;
   onItem: (key: string) => void;
   onCellFocus: (day: number, slot: number) => void;
@@ -120,6 +134,7 @@ const DayColumn = memo(
                   tabIndex={i === p.tabSlot ? 0 : -1}
                   aria-disabled={past || undefined}
                   data-cell={`${p.index}-${i}`}
+                  data-past={past || undefined}
                   onFocus={() => p.onCellFocus(p.index, i)}
                   onClick={() => !past && p.onCell(start)}
                   aria-label={`${formatDay(p.day)} ${formatTime(start, p.tz)}${past ? "（選択不可）" : ""}`}
@@ -153,7 +168,10 @@ const DayColumn = memo(
             // 確認リンクと重なる候補は右端を空けて、候補とリンクの両方を押せるようにする
             const underLink = busyBoxes.some((b) => top < b.linkTop + b.linkH && top + height > b.linkTop);
             const style = underLink ? { top, height, right: linkW + 3 } : { top, height };
-            const cls = `cal-item cal-${it.tone}${it.best ? " cal-best" : ""}`;
+            const cls =
+              `cal-item cal-${it.tone}${it.best ? " cal-best" : ""}` +
+              (it.heat !== undefined ? ` cal-heat cal-heat-${it.heat}` : "") +
+              (it.preview ? ` cal-preview-${it.preview}` : "");
             const body = (
               <>
                 <span className="cal-item-text">
@@ -169,6 +187,7 @@ const DayColumn = memo(
                 type="button"
                 className={cls}
                 style={style}
+                data-item={it.key}
                 onClick={() => p.onItem(it.key)}
                 aria-label={it.ariaLabel}
                 aria-pressed={it.pressed}
@@ -181,6 +200,9 @@ const DayColumn = memo(
               </div>
             );
           })}
+          {p.sel && (
+            <div className="cal-range" style={{ top: p.sel[0] * p.row, height: (p.sel[1] - p.sel[0] + 1) * p.row }} aria-hidden />
+          )}
         </div>
       </div>
     );
@@ -196,6 +218,8 @@ const DayColumn = memo(
     a.tabSlot === b.tabSlot &&
     a.itemsSig === b.itemsSig &&
     a.busySig === b.busySig &&
+    a.sel?.[0] === b.sel?.[0] &&
+    a.sel?.[1] === b.sel?.[1] &&
     a.tz === b.tz,
 );
 
@@ -208,8 +232,11 @@ export function WeekCalendar(props: {
   onCellClick?: (start: Date) => void;
   onRangeChange?: (min: Date, max: Date) => void;
   itemCountLabel?: string;
+  // ドラッグによる範囲選択。onCellClick があれば枠・候補から、なければ候補からのみ始める
+  onRangePreview?: (r: CalRange | null) => void;
+  onRangeCommit?: (r: CalRange) => void;
 }) {
-  const { tz, items, busy = [], onCellClick, onRangeChange, itemCountLabel } = props;
+  const { tz, items, busy = [], onCellClick, onRangeChange, itemCountLabel, onRangePreview, onRangeCommit } = props;
   const narrow = useMedia("(max-width: 640px)");
   const coarse = useMedia("(pointer: coarse)");
   const ready = narrow !== null && coarse !== null;
@@ -332,8 +359,195 @@ export function WeekCalendar(props: {
   const down = useRef<{ x: number; y: number; blocked: boolean } | null>(null);
   const onPointerDownCapture = (e: React.PointerEvent) => {
     down.current = { x: e.clientX, y: e.clientY, blocked: Date.now() - lastScrollAt.current < 100 };
+    startGesture(e);
   };
+
+  // 範囲選択（ドラッグ）。マウスは押したまま別の枠へ移ったとき、タッチは長押しの後に始める
+  // 通常のスワイプはスクロールのまま。範囲選択の開始後だけ、その指によるスクロールを止める
+  const rangeMode = onRangeCommit ? (onCellClick ? "cells" : "items") : null;
+  const previewRef = useRef(onRangePreview);
+  previewRef.current = onRangePreview;
+  const commitRef = useRef(onRangeCommit);
+  commitRef.current = onRangeCommit;
+  const [dragRect, setDragRect] = useState<CellRect | null>(null);
+  const suppressClickUntil = useRef(0);
+  type Gesture = {
+    id: number;
+    touch: boolean;
+    x0: number;
+    y0: number;
+    x: number;
+    y: number;
+    start: CellPos;
+    cur: CellPos;
+    originKey: string | null;
+    active: boolean;
+    timer: number | null;
+    raf: number | null;
+    lastH: number;
+    cleanup: () => void;
+  };
+  const gesture = useRef<Gesture | null>(null);
+  const geo = useRef({ dayWidth, row, count, start, tz, nowMinute });
+  geo.current = { dayWidth, row, count, start, tz, nowMinute };
+
+  // 表示領域内の座標から枠を求める（候補・予定の上でも同じ）
+  const cellAt = (x: number, y: number): CellPos => {
+    const el = scrollRef.current!;
+    const b = el.getBoundingClientRect();
+    const { dayWidth: dw, row: rh, count: n } = geo.current;
+    const d = Math.floor((x - b.left - TIME_W + el.scrollLeft) / dw);
+    const s = Math.floor((y - b.top - HEAD_H + el.scrollTop) / rh);
+    return { d: Math.min(Math.max(d, 0), n - 1), s: Math.min(Math.max(s, 0), SLOTS - 1) };
+  };
+  const rangeOf = (g: Gesture): CalRange => ({
+    ...rectToRange(normalizeRect(g.start, g.cur), geo.current.start),
+    originKey: g.originKey,
+  });
+  const endGesture = (g: Gesture) => {
+    g.cleanup();
+    if (g.timer !== null) clearTimeout(g.timer);
+    if (g.raf !== null) cancelAnimationFrame(g.raf);
+    if (gesture.current === g) gesture.current = null;
+    if (g.active) {
+      setDragRect(null);
+      previewRef.current?.(null);
+    }
+  };
+  const track = (g: Gesture) => {
+    const c = cellAt(g.x, g.y);
+    if (c.d === g.cur.d && c.s === g.cur.s) return;
+    g.cur = c;
+    setDragRect(normalizeRect(g.start, c));
+    previewRef.current?.(rangeOf(g));
+  };
+  // 表示領域の端に近づいたら縦は連続して、横は1日ずつ自動スクロールする
+  const autoScroll = (g: Gesture) => {
+    const el = scrollRef.current;
+    if (!el || gesture.current !== g || !g.active) return;
+    const b = el.getBoundingClientRect();
+    if (g.y < b.top + HEAD_H + EDGE) el.scrollTop -= 8;
+    else if (g.y > b.bottom - EDGE) el.scrollTop += 8;
+    const t = performance.now();
+    if (t - g.lastH > 350) {
+      if (g.x < b.left + TIME_W + EDGE && el.scrollLeft > 0) {
+        el.scrollLeft -= geo.current.dayWidth;
+        g.lastH = t;
+      } else if (g.x > b.right - EDGE) {
+        el.scrollLeft += geo.current.dayWidth;
+        g.lastH = t;
+      }
+    }
+    track(g);
+    g.raf = requestAnimationFrame(() => autoScroll(g));
+  };
+  const activate = (g: Gesture) => {
+    if (gesture.current !== g) return;
+    g.timer = null;
+    g.active = true;
+    g.cur = cellAt(g.x, g.y);
+    g.lastH = performance.now();
+    setDragRect(normalizeRect(g.start, g.cur));
+    previewRef.current?.(rangeOf(g));
+    g.raf = requestAnimationFrame(() => autoScroll(g));
+  };
+  // 動かさずに離した場合は通常のクリック・タップと同じ操作にする
+  const tap = (g: Gesture) => {
+    if (g.originKey) return onItem(g.originKey);
+    const { start: first0, tz: z, nowMinute: nm } = geo.current;
+    const min = g.start.s * STEP;
+    const t = zonedToUtc(addDays(first0, g.start.d), Math.floor(min / 60), min % 60, z);
+    if (t.getTime() >= nm) onCell(t);
+  };
+  function startGesture(e: React.PointerEvent) {
+    if (!rangeMode || !e.isPrimary || e.button !== 0 || gesture.current || !dayWidth) return;
+    const t = e.target as HTMLElement;
+    if (t.closest("a")) return;
+    const itemEl = t.closest<HTMLElement>("[data-item]");
+    if (!itemEl && !(rangeMode === "cells" && t.closest("[data-cell]"))) return;
+    const g: Gesture = {
+      id: e.pointerId,
+      touch: e.pointerType !== "mouse",
+      x0: e.clientX,
+      y0: e.clientY,
+      x: e.clientX,
+      y: e.clientY,
+      start: cellAt(e.clientX, e.clientY),
+      cur: cellAt(e.clientX, e.clientY),
+      originKey: itemEl?.dataset.item ?? null,
+      active: false,
+      timer: null,
+      raf: null,
+      lastH: 0,
+      cleanup: () => undefined,
+    };
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== g.id) return;
+      g.x = ev.clientX;
+      g.y = ev.clientY;
+      if (g.active) return track(g);
+      if (g.touch) {
+        // 長押しの前に動いたらスクロールとして扱う
+        if (Math.hypot(g.x - g.x0, g.y - g.y0) > MOVE_TOL) endGesture(g);
+        return;
+      }
+      const c = cellAt(g.x, g.y);
+      if (c.d !== g.start.d || c.s !== g.start.s) activate(g);
+    };
+    const up = (ev: PointerEvent) => {
+      if (ev.pointerId !== g.id) return;
+      if (!g.active) return endGesture(g);
+      const same = g.cur.d === g.start.d && g.cur.s === g.start.s;
+      const range = rangeOf(g);
+      endGesture(g);
+      suppressClickUntil.current = Date.now() + 600;
+      if (same) tap(g);
+      else commitRef.current?.(range);
+    };
+    // 中断（OSによる取り消し・Escキー）では未確定の変更を破棄する
+    const cancel = (ev: PointerEvent) => {
+      if (ev.pointerId === g.id) endGesture(g);
+    };
+    const key = (ev: KeyboardEvent) => {
+      if (ev.key !== "Escape" || !g.active) return;
+      suppressClickUntil.current = Date.now() + 600;
+      endGesture(g);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", cancel);
+    window.addEventListener("keydown", key);
+    g.cleanup = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", cancel);
+      window.removeEventListener("keydown", key);
+    };
+    if (g.touch) g.timer = window.setTimeout(() => activate(g), LONG_PRESS_MS);
+    gesture.current = g;
+  }
+  // 範囲選択の開始後は、その指の動きでスクロールしない（passive: false で登録する）
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const h = (ev: TouchEvent) => {
+      if (gesture.current?.active) ev.preventDefault();
+    };
+    el.addEventListener("touchmove", h, { passive: false });
+    return () => {
+      el.removeEventListener("touchmove", h);
+      const g = gesture.current;
+      if (g) endGesture(g);
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onClickCapture = (e: React.MouseEvent) => {
+    // 範囲選択の終了直後のクリックは選択として扱わない（結果が反転しないように）
+    if (e.detail !== 0 && Date.now() < suppressClickUntil.current) {
+      suppressClickUntil.current = 0;
+      e.preventDefault();
+      e.stopPropagation();
+      return;
+    }
     if (e.detail === 0 || !down.current) return;
     const d = down.current;
     if (d.blocked || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 10) {
@@ -409,7 +623,7 @@ export function WeekCalendar(props: {
         : `${firstDay.y}年${firstDay.m}月–${lastDay.y}年${lastDay.m}月`;
 
   return (
-    <div className="cal">
+    <div className={`cal${dragRect ? " cal-dragging" : ""}`}>
       <div className="cal-nav">
         <button type="button" className="secondary" onClick={() => goTo(first - visible)} disabled={first === 0} aria-label="前の期間">
           ←
@@ -439,6 +653,7 @@ export function WeekCalendar(props: {
         onScroll={onScroll}
         onPointerDownCapture={onPointerDownCapture}
         onClickCapture={onClickCapture}
+        onContextMenu={(e) => gesture.current && e.preventDefault()}
         onKeyDown={onKeyDown}
         style={{ scrollPaddingLeft: TIME_W }}
       >
@@ -482,10 +697,11 @@ export function WeekCalendar(props: {
                   tabSlot={i === tabDay ? tabSlot : -1}
                   items={dayItems}
                   itemsSig={dayItems
-                    .map((it) => `${it.key}|${it.clickable}|${it.tone}|${it.best}|${it.text}|${it.sub}|${it.pressed}|${it.ariaLabel}|${it.start.getTime()}|${it.end.getTime()}`)
+                    .map((it) => `${it.key}|${it.clickable}|${it.tone}|${it.best}|${it.heat}|${it.preview}|${it.text}|${it.sub}|${it.pressed}|${it.ariaLabel}|${it.start.getTime()}|${it.end.getTime()}`)
                     .join(";")}
                   busy={dayBusy}
                   busySig={dayBusy.map(([s, e]) => `${s}-${e}`).join(";")}
+                  sel={dragRect && i >= dragRect.d0 && i <= dragRect.d1 ? [dragRect.s0, dragRect.s1] : null}
                   onCell={onCell}
                   onItem={onItem}
                   onCellFocus={onCellFocus}

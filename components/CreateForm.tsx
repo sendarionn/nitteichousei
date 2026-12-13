@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { formatDuration, formatRange, formatTime, overlaps } from "@/lib/time.ts";
-import { DURATIONS, MAX_FUTURE_MS } from "@/lib/validate.ts";
+import { DURATIONS, MAX_FUTURE_MS, MAX_SLOTS } from "@/lib/validate.ts";
+import { intersectsRange, planAdd, rangeWindows, startsInRange } from "@/lib/range-select.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { TrashIcon } from "./icons.tsx";
-import { WeekCalendar } from "./WeekCalendar.tsx";
+import { WeekCalendar, type CalRange } from "./WeekCalendar.tsx";
 
 const DRAFT_KEY = "nc:draft";
 // 旧形式の下書きに含まれる description は読み捨てる
@@ -24,6 +25,7 @@ export function CreateForm() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [drag, setDrag] = useState<CalRange | null>(null);
   const [range, setRange] = useState<{ min: Date; max: Date } | null>(null);
   const google = useGoogle();
   const busy = useBusy(google, range);
@@ -68,6 +70,26 @@ export function CreateForm() {
       return;
     }
     setStarts([...starts, t]);
+    setMessage(null);
+  }
+
+  function dragPlan(r: CalRange) {
+    const windows = rangeWindows(r, tz!);
+    if (r.originKey !== null) return { remove: starts.filter((t) => intersectsRange(t, t + ms, windows)), add: [] as number[] };
+    return {
+      remove: [] as number[],
+      add: planAdd(starts, startsInRange(r, duration, tz!), ms, {
+        now: Date.now(),
+        maxFutureMs: MAX_FUTURE_MS,
+        maxSlots: MAX_SLOTS,
+      }).add,
+    };
+  }
+
+  function commitRange(r: CalRange) {
+    const p = dragPlan(r);
+    setStarts(r.originKey !== null ? starts.filter((t) => !p.remove.includes(t)) : [...starts, ...p.add]);
+    setDrag(null);
     setMessage(null);
   }
 
@@ -146,15 +168,30 @@ export function CreateForm() {
             busy={busy}
             onCellClick={toggle}
             onRangeChange={(min, max) => setRange({ min, max })}
-            items={sorted.map((t) => ({
+            onRangePreview={setDrag}
+            onRangeCommit={commitRange}
+            items={(() => {
+              const p = drag ? dragPlan(drag) : { add: [], remove: [] };
+              return [
+                ...sorted.map((t) => ({
               key: String(t),
               start: new Date(t),
               end: new Date(t + ms),
               text: `✓ ${formatTime(new Date(t), tz)}`,
-              tone: "selected",
+              tone: "selected" as const,
+              preview: p.remove.includes(t) ? ("remove" as const) : undefined,
               onClick: () => toggle(new Date(t)),
               ariaLabel: `${formatRange(new Date(t), new Date(t + ms), tz)} を候補から削除`,
-            }))}
+                })),
+                ...p.add.map((t) => ({
+                  key: `ghost-${t}`,
+                  start: new Date(t),
+                  end: new Date(t + ms),
+                  text: formatTime(new Date(t), tz),
+                  tone: "ghost" as const,
+                })),
+              ];
+            })()}
           />
         )}
         {message && <p className="notice">{message}</p>}
