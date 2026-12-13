@@ -239,9 +239,7 @@ input, textarea, select {
 }
 select { width: auto; min-width: 10rem; }
 
-.duration-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.duration-head .label { margin: 0; }
-.duration-head output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.duration-field output { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* 端のラベルを収め、目盛りの両端をつまみの中心に合わせる */
 .duration-field {
   --thumb-width: 5px;
@@ -251,8 +249,8 @@ select { width: auto; min-width: 10rem; }
   column-gap: clamp(16px, 4vw, 32px);
   align-items: center;
 }
-.duration-head, .duration-slider, .duration-scale { grid-column: 1; }
-.all-day-label { grid-area: 1 / 2; text-align: center; margin: 0; }
+.duration-field output, .duration-slider, .duration-scale { grid-column: 1; }
+.all-day-label { grid-area: 2 / 2; text-align: center; margin: 0; }
 .duration-slider {
   width: calc(100% - 2 * var(--scale-inset));
   margin: 0 var(--scale-inset);
@@ -292,7 +290,7 @@ select { width: auto; min-width: 10rem; }
   border-radius: 1px;
   pointer-events: none;
 }
-.all-day-switch { grid-area: 2 / 2; position: relative; width: 52px; height: 30px; padding: 0; border: 1px solid var(--line-strong); border-radius: 15px; background: var(--past); }
+.all-day-switch { grid-area: 3 / 2; position: relative; width: 52px; height: 30px; padding: 0; border: 1px solid var(--line-strong); border-radius: 15px; background: var(--past); }
 .all-day-switch span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--fg); transition: transform 150ms ease; }
 .all-day-switch[aria-checked="true"] { background: var(--line-strong); }
 .all-day-switch[aria-checked="true"] span { transform: translateX(22px); }
@@ -755,18 +753,36 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .landing h1 { font-size: 1.75rem; margin: 0 0 4px; }
 .landing-form { margin-top: 24px; text-align: left; }
 .create-phase {
+  --phase-padding: 20px;
   min-width: 0;
   margin-bottom: 16px;
-  padding: 16px 20px;
+  padding: 0 var(--phase-padding) 16px;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--bg);
 }
-.create-phase:focus-within { border-color: var(--line-strong); }
-.create-phase > .label:not(.all-day-label), .create-phase .duration-head label {
-  font-size: 1rem;
+.phase-title {
+  display: flex;
+  align-items: center;
+  grid-column: 1 / -1;
+  margin: 0 calc(-1 * var(--phase-padding)) 12px;
+  padding: 9px var(--phase-padding);
+  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
+  border-bottom: 1px solid var(--line);
+  background: var(--subtle);
+  font-size: 1.125rem;
   font-weight: 700;
 }
+.phase-title .tag { border-color: currentColor; }
+.create-phase:is(:focus-within, :active) {
+  border-color: var(--accent, var(--fg));
+  .phase-title {
+    background: var(--accent, var(--fg));
+    border-color: inherit;
+    color: var(--on-fg);
+  }
+}
+.create-phase > .cal { margin-top: 0; }
 .create-phase .cal:last-child { margin-bottom: 0; }
 .landing-footer {
   display: flex;
@@ -783,8 +799,9 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 @media (max-width: 640px) {
   .landing { padding-top: 24px; }
   .create-phase {
+    --phase-padding: 8px;
     margin: 0 -9px 12px;
-    padding: 12px 8px;
+    padding-bottom: 12px;
   }
   .site-header { padding: 12px 16px; }
   main { padding: 4px 16px 64px; }
@@ -795,7 +812,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   .results .name { max-width: 5rem; }
   .results-vote { --when-w: 6.5rem; --num-w: 2.75rem; --self-w: 3.25rem; }
   .connect-button, .cal-add { width: 100%; min-width: 0; }
-  .duration-head { gap: 4px; }
   .duration-scale span:nth-child(even) { visibility: hidden; }
 }
 

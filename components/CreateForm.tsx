@@ -159,7 +159,7 @@ export function CreateForm() {
   return (
     <form ref={formRef} onSubmit={submit} noValidate>
       <div className="create-phase">
-        <label className="label label-with-required" htmlFor="title">
+        <label className="phase-title label-with-required" htmlFor="title">
           イベント名<span className="tag tag-required">必須</span>
         </label>
         <input
@@ -180,10 +180,8 @@ export function CreateForm() {
         />
       </div>
       <div className="create-phase duration-field" role="group" aria-labelledby="duration-label">
-        <div className="duration-head">
-          <label id="duration-label" className="label" htmlFor="duration">所要時間</label>
-          <output htmlFor="duration">{allDay ? "終日" : formatDuration(duration)}</output>
-        </div>
+        <label id="duration-label" className="phase-title" htmlFor="duration">所要時間</label>
+        <output htmlFor="duration">{allDay ? "終日" : formatDuration(duration)}</output>
         <input
           id="duration"
           className="duration-slider"
@@ -213,7 +211,7 @@ export function CreateForm() {
       </div>
 
       <div className="create-phase" role="group" aria-labelledby="candidate-label">
-        <span id="candidate-label" className="label">候補日時を選択</span>
+        <span id="candidate-label" className="phase-title">候補日時</span>
         {tz && (
           <WeekCalendar
             toolbar={<GoogleBar google={google} beforeLeave={saveDraft} />}
