@@ -752,7 +752,21 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 /* トップ兼作成ページ: 導入をコンパクトにし、フォームを主役にする */
 .landing { margin: 0 auto; padding: 32px 0 0; text-align: center; }
 .landing h1 { font-size: 1.75rem; margin: 0 0 4px; }
-.landing-form { margin-top: 32px; text-align: left; }
+.landing-form { margin-top: 24px; text-align: left; }
+.create-phase {
+  min-width: 0;
+  margin-bottom: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.create-phase:focus-within { border-color: var(--line-strong); }
+.create-phase > .label:not(.all-day-label), .create-phase .duration-head label {
+  font-size: 1rem;
+  font-weight: 700;
+}
+.create-phase .cal:last-child { margin-bottom: 0; }
 .landing-footer {
   display: flex;
   justify-content: center;
@@ -767,6 +781,10 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 
 @media (max-width: 640px) {
   .landing { padding-top: 24px; }
+  .create-phase {
+    margin: 0 -9px 12px;
+    padding: 12px 8px;
+  }
   .site-header { padding: 12px 16px; }
   main { padding: 4px 16px 64px; }
   .cal-count { flex-basis: 100%; margin-left: 0; }

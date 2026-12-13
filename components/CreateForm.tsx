@@ -158,7 +158,7 @@ export function CreateForm() {
 
   return (
     <form ref={formRef} onSubmit={submit} noValidate>
-      <div className="field">
+      <div className="create-phase">
         <label className="label label-with-required" htmlFor="title">
           イベント名<span className="tag tag-required">必須</span>
         </label>
@@ -179,9 +179,9 @@ export function CreateForm() {
           }}
         />
       </div>
-      <div className={`field duration-field${allDay ? " disabled" : ""}`}>
+      <div className="create-phase duration-field" role="group" aria-labelledby="duration-label">
         <div className="duration-head">
-          <label className="label" htmlFor="duration">所要時間</label>
+          <label id="duration-label" className="label" htmlFor="duration">所要時間</label>
           <output htmlFor="duration">{allDay ? "終日" : formatDuration(duration)}</output>
         </div>
         <input
@@ -212,8 +212,8 @@ export function CreateForm() {
         }}><span /></button>
       </div>
 
-      <div className="field">
-        <span className="label">候補日時を選択</span>
+      <div className="create-phase" role="group" aria-labelledby="candidate-label">
+        <span id="candidate-label" className="label">候補日時を選択</span>
         {tz && (
           <WeekCalendar
             toolbar={<GoogleBar google={google} beforeLeave={saveDraft} />}
@@ -249,28 +249,27 @@ export function CreateForm() {
           />
         )}
         {message && <p className="notice" role="alert">{message}</p>}
+        {tz && sorted.length > 0 && (
+          <div>
+            <span className="label">選択中の候補（{sorted.length}件）</span>
+            <ul className="slot-list">
+              {sorted.map((t) => (
+                <li key={t}>
+                  <span>{formatEventRange(new Date(t), new Date(allDay ? allDayEnd(t) : t + ms), tz, allDay)}</span>
+                  <button
+                    type="button"
+                    className="icon-button plain"
+                    aria-label={`${formatEventRange(new Date(t), new Date(allDay ? allDayEnd(t) : t + ms), tz, allDay)} を削除`}
+                    onClick={() => setStarts(starts.filter((s) => s !== t))}
+                  >
+                    <TrashIcon />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
       </div>
-
-      {tz && sorted.length > 0 && (
-        <div className="field">
-          <span className="label">選択中の候補（{sorted.length}件）</span>
-          <ul className="slot-list">
-            {sorted.map((t) => (
-              <li key={t}>
-                <span>{formatEventRange(new Date(t), new Date(allDay ? allDayEnd(t) : t + ms), tz, allDay)}</span>
-                <button
-                  type="button"
-                  className="icon-button plain"
-                  aria-label={`${formatEventRange(new Date(t), new Date(allDay ? allDayEnd(t) : t + ms), tz, allDay)} を削除`}
-                  onClick={() => setStarts(starts.filter((s) => s !== t))}
-                >
-                  <TrashIcon />
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       {error && (
         <p className="error" role="alert">
