@@ -2,8 +2,6 @@
 
 import type { GoogleApi } from "./google.ts";
 
-const SCOPE_NOTE = "予定の詳細は取得せず、空き状況のみを取得します";
-
 // カレンダー内の連携UI。ボタンからそのままGoogleの認証へ進む
 // Google OAuth が未設定なら何も表示しない（連携なしで全操作を利用できる）
 export function GoogleBar({ google, beforeLeave }: { google: GoogleApi; beforeLeave?: () => void }) {
@@ -24,7 +22,6 @@ export function GoogleBar({ google, beforeLeave }: { google: GoogleApi; beforeLe
           Googleカレンダーから空き時間を抽出
         </button>
       )}
-      <p className="hint google-scope">{SCOPE_NOTE}</p>
       {google.notice && <p className="notice">{google.notice}</p>}
     </div>
   );

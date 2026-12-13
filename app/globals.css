@@ -395,7 +395,6 @@ button:disabled { cursor: not-allowed; }
 .google-bar .notice { flex-basis: 100%; margin: 0; }
 .google-state { display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap; }
 .connect-button { padding: 8px; }
-.google-bar .google-scope { margin: 0; overflow-wrap: anywhere; }
 
 /* カレンダーと一覧表の切り替え。非表示側は配置を保ったまま隠し、スクロール位置を維持する */
 .view-switch { display: inline-flex; margin: 4px 0 8px; border: 1px solid var(--fg); border-radius: var(--radius); overflow: hidden; }
@@ -421,6 +420,8 @@ button:disabled { cursor: not-allowed; }
 .cal-nav .secondary { padding: 6px 12px; min-height: 40px; min-width: 44px; }
 /* 年月表示: 押すと日付選択を開く */
 .cal-month {
+  order: 1;
+  margin-left: auto;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -440,7 +441,7 @@ button:disabled { cursor: not-allowed; }
 .month-picker {
   position: absolute;
   top: calc(100% + 4px);
-  left: 8px;
+  right: 8px;
   z-index: 10;
   width: min(320px, calc(100% - 16px));
   padding: 8px;
@@ -787,7 +788,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   }
   .site-header { padding: 12px 16px; }
   main { padding: 4px 16px 64px; }
-  .cal-count { flex-basis: 100%; margin-left: 0; }
+  .cal-count { order: 2; flex-basis: 100%; margin-left: 0; }
   .results th, .results td { padding: 8px 6px; }
   .results .sticky { white-space: normal; min-width: 6.5rem; }
   .results .when-time { display: block; }
