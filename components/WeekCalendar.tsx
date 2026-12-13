@@ -12,6 +12,7 @@ import {
   type CivilDate,
 } from "@/lib/time.ts";
 import type { Busy } from "@/lib/types.ts";
+import { googleCalendarDayUrl } from "@/lib/calendar-links.ts";
 
 export type CalItem = {
   key: string;
@@ -84,13 +85,26 @@ const DayColumn = memo(
     const dayStart = zonedToUtc(p.day, 0, 0, p.tz).getTime();
     const dayEnd = zonedToUtc(addDays(p.day, 1), 0, 0, p.tz).getTime();
     const px = (t: number) => ((Math.min(Math.max(t, dayStart), dayEnd) - dayStart) / 60000 / STEP) * p.row;
+    // 予定ありの右端に置く確認リンク。短い予定でも押せる高さを確保し、列の中に収める
+    const coarse = p.row >= 44;
+    const linkW = coarse ? 32 : 28;
+    const linkH = coarse ? 44 : 24;
+    const dayH = SLOTS * p.row;
+    const busyBoxes = p.busy.map(([s, e]) => {
+      const top = px(s);
+      const height = Math.max(px(e) - top, 4);
+      const lh = Math.max(height, linkH);
+      return { top, height, linkTop: Math.max(0, Math.min(top, dayH - lh)), linkH: lh };
+    });
+    const dayUrl = busyBoxes.length > 0 ? googleCalendarDayUrl(p.day) : "";
+    const dayLabel = `Googleカレンダーで確認（${formatDay(p.day)}）`;
     return (
       <div className="cal-col" style={{ width: p.width }}>
         <div className={`cal-head${p.isToday ? " cal-today" : ""}`}>
           {formatDay(p.day)}
           {p.isToday && <span className="visually-hidden">（今日）</span>}
         </div>
-        <div className="cal-day" style={{ height: SLOTS * p.row }}>
+        <div className="cal-day" style={{ height: dayH }}>
           {p.active &&
             Array.from({ length: SLOTS }, (_, i) => {
               const start = zonedToUtc(p.day, Math.floor((i * STEP) / 60), (i * STEP) % 60, p.tz);
@@ -112,14 +126,33 @@ const DayColumn = memo(
                 />
               );
             })}
-          {p.busy.map(([s, e], i) => (
-            <div key={`b${i}`} className="cal-busy" style={{ top: px(s), height: Math.max(px(e) - px(s), 4) }}>
-              {px(e) - px(s) >= 18 && <span>予定あり</span>}
+          {busyBoxes.map((b, i) => (
+            <div key={`b${i}`} className="cal-busy" style={{ top: b.top, height: b.height, paddingRight: linkW }}>
+              {b.height >= 18 && <span>予定あり</span>}
             </div>
+          ))}
+          {/* 枠やボタンの中に入れず兄弟要素として置く。参照元は送らない */}
+          {busyBoxes.map((b, i) => (
+            <a
+              key={`l${i}`}
+              className="cal-busy-link"
+              href={dayUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
+              style={{ top: b.linkTop, height: b.linkH, width: linkW }}
+              aria-label={dayLabel}
+              title={dayLabel}
+            >
+              確認
+            </a>
           ))}
           {p.items.map((it) => {
             const top = px(it.start.getTime());
-            const style = { top, height: Math.max(px(it.end.getTime()) - top, p.row) };
+            const height = Math.max(px(it.end.getTime()) - top, p.row);
+            // 確認リンクと重なる候補は右端を空けて、候補とリンクの両方を押せるようにする
+            const underLink = busyBoxes.some((b) => top < b.linkTop + b.linkH && top + height > b.linkTop);
+            const style = underLink ? { top, height, right: linkW + 3 } : { top, height };
             const cls = `cal-item cal-${it.tone}${it.best ? " cal-best" : ""}`;
             const body = (
               <>

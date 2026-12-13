@@ -133,6 +133,7 @@ button:disabled { cursor: not-allowed; }
 
 /* Google連携 */
 .google-bar { display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 12px; font-size: 0.9rem; }
+.google-bar .google-scope { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
 
 /* カレンダー: 縦は時刻、横は日付が連続する。見出しと時刻目盛りは固定 */
 .cal { border: 1px solid var(--line-strong); border-radius: var(--radius); margin: 8px 0 16px; min-width: 0; }
@@ -222,6 +223,30 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   overflow: hidden;
 }
 .cal-busy span { padding: 1px 4px; background: rgba(255, 255, 255, 0.85); }
+/* 予定ありの右端に置くGoogleカレンダーの確認リンク */
+.cal-busy-link {
+  position: absolute;
+  right: 0;
+  z-index: 2; /* 日付見出し(3)より下 */
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding-top: 3px;
+  background: var(--bg);
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  color: var(--fg);
+  font-size: 0.62rem;
+  line-height: 1.2;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+@media (hover: hover) {
+  .cal-busy-link:hover { background: var(--fg); color: #fff; }
+}
+.cal-busy-link:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .cal-item {
   position: absolute;
   left: 3px;

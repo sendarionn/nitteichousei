@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildIcs, googleCalendarUrl, microsoft365Url, outlookComUrl } from "../lib/calendar-links.ts";
+import { civilOf } from "../lib/time.ts";
+import { buildIcs, googleCalendarDayUrl, googleCalendarUrl, microsoft365Url, outlookComUrl } from "../lib/calendar-links.ts";
 
 const ev = {
   uid: "abc@nitteichousei",
@@ -36,4 +37,14 @@ test("ICS: エスケープ・CRLF・折り返し", () => {
   for (const line of ics.split("\r\n")) assert.ok(new TextEncoder().encode(line).length <= 75, line);
   const unfolded = ics.replace(/\r\n /g, "");
   assert.ok(unfolded.includes(`DESCRIPTION:${"あ".repeat(60)}\\n\\nhttps://example.com/e/abc`));
+});
+
+test("Googleカレンダー日表示URLは列の日付を使う", () => {
+  assert.equal(googleCalendarDayUrl({ y: 2026, m: 12, d: 15 }), "https://calendar.google.com/calendar/u/0/r/day/2026/12/15");
+  // UTCでは12/14だが、Asia/Tokyoの列では12/15
+  const t = new Date("2026-12-14T16:30:00Z");
+  assert.equal(googleCalendarDayUrl(civilOf(t, "Asia/Tokyo")), "https://calendar.google.com/calendar/u/0/r/day/2026/12/15");
+  assert.equal(googleCalendarDayUrl(civilOf(t, "America/Los_Angeles")), "https://calendar.google.com/calendar/u/0/r/day/2026/12/14");
+  // 年末の日付境界
+  assert.equal(googleCalendarDayUrl(civilOf(new Date("2026-12-31T15:00:00Z"), "Asia/Tokyo")), "https://calendar.google.com/calendar/u/0/r/day/2027/1/1");
 });

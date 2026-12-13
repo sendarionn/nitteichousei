@@ -21,6 +21,7 @@ export function GoogleBar({ google, label, beforeLeave }: { google: GoogleApi; l
           {label}
         </button>
       )}
+      <p className="hint google-scope">予定の有無と時間帯のみを取得します。予定の内容は取得・保存しません。</p>
       {google.notice && <p className="notice">{google.notice}</p>}
     </div>
   );
