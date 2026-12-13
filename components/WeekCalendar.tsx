@@ -88,7 +88,7 @@ type DayProps = {
   busy: [number, number][];
   busySig: string;
   sel: [number, number] | null; // 範囲選択中の枠（開始・終了。終了は含む）
-  onCell: (start: Date) => void;
+  onCell: (start: Date, past: boolean) => void;
   onItem: (key: string) => void;
   onCellFocus: (day: number, slot: number) => void;
 };
@@ -108,6 +108,7 @@ const DayColumn = memo(
       const linkTop = Math.max(0, Math.min(top + Math.min(height, 20), dayH - linkH));
       return { top, height, linkTop };
     });
+    const ends = new Set(p.items.filter((it) => it.end > it.start).map((it) => it.end.getTime()));
     const dayUrl = busyBoxes.length > 0 ? googleCalendarDayUrl(p.day) : "";
     const dayLabel = `Googleカレンダーで詳細を確認（${formatDay(p.day)}）`;
     return (
@@ -134,7 +135,7 @@ const DayColumn = memo(
                   data-cell={`${p.index}-${i}`}
                   data-past={past || undefined}
                   onFocus={() => p.onCellFocus(p.index, i)}
-                  onClick={() => !past && p.onCell(start)}
+                  onClick={() => p.onCell(start, past)}
                   aria-label={`${formatDay(p.day)} ${formatTime(start, p.tz)}${past ? "（選択不可）" : ""}`}
                 />
               );
@@ -166,6 +167,7 @@ const DayColumn = memo(
             const style = { top, height };
             const cls =
               `cal-item cal-${it.tone}` +
+              (ends.has(it.start.getTime()) ? " cal-adjacent" : "") +
               (it.heat !== undefined ? ` cal-heat cal-heat-${it.heat}` : "") +
               (it.preview ? ` cal-preview-${it.preview}` : "");
             const body = (
@@ -228,7 +230,7 @@ export function WeekCalendar(props: {
   initialDate?: Date;
   items: CalItem[];
   busy?: Busy[];
-  onCellClick?: (start: Date) => void;
+  onCellClick?: (start: Date, past: boolean) => void;
   onRangeChange?: (min: Date, max: Date) => void;
   itemCountLabel?: string;
   allDay?: boolean;
@@ -478,7 +480,7 @@ export function WeekCalendar(props: {
     const { start: first0, tz: z, nowMinute: nm } = geo.current;
     const min = g.start.s * geo.current.step;
     const t = zonedToUtc(addDays(first0, g.start.d), Math.floor(min / 60), min % 60, z);
-    if (t.getTime() >= nm) onCell(t);
+    onCell(t, geo.current.allDay ? zonedToUtc(addDays(first0, g.start.d + 1), 0, 0, z).getTime() <= nm : t.getTime() < nm);
   };
   function startGesture(e: React.PointerEvent) {
     if (!rangeMode || !e.isPrimary || e.button !== 0 || gesture.current || !dayWidth) return;
@@ -636,7 +638,7 @@ export function WeekCalendar(props: {
   itemsRef.current = items;
   const cellRef = useRef(onCellClick);
   cellRef.current = onCellClick;
-  const onCell = useCallback((s: Date) => cellRef.current?.(s), []);
+  const onCell = useCallback((s: Date, past: boolean) => cellRef.current?.(s, past), []);
   const onItem = useCallback((key: string) => itemsRef.current.find((i) => i.key === key)?.onClick?.(), []);
   const busyMs = useMemo(
     () => busy.map((b) => [new Date(b.start).getTime(), new Date(b.end).getTime()] as [number, number]),

@@ -33,7 +33,18 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 const initTheme = `(() => {
   const themes = ["lavender", "soda", "peach", "mint", "lemon", "berry", "apricot", "periwinkle"];
   let previous;
-  try { previous = sessionStorage.getItem("pop-theme"); } catch {}
+  try {
+    previous = sessionStorage.getItem("pop-theme");
+    const pending = sessionStorage.getItem("pop-google-return");
+    sessionStorage.removeItem("pop-google-return");
+    if (pending && performance.getEntriesByType("navigation")[0]?.type !== "reload") {
+      const { path, theme, expires } = JSON.parse(pending);
+      if (path === location.pathname && Date.now() < expires && themes.includes(theme)) {
+        document.documentElement.dataset.theme = theme;
+        return;
+      }
+    }
+  } catch {}
   const choices = themes.filter(name => name !== previous);
   const theme = choices[Math.floor(Math.random() * choices.length)];
   document.documentElement.dataset.theme = theme;

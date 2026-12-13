@@ -495,10 +495,11 @@ button:disabled { cursor: not-allowed; }
 }
 .cal-all-day .cal-scroll { height: auto; }
 .cal-inner { display: flex; position: relative; }
+/* 時刻列全体を日付見出しより前に置き、交点は空の角セルで隠す。 */
 .cal-timecol {
   position: sticky;
   left: 0;
-  z-index: 4;
+  z-index: 5;
   flex: none;
   background: var(--bg);
   border-right: 1px solid var(--line-strong);
@@ -610,6 +611,8 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   text-align: left;
   touch-action: manipulation;
 }
+/* 連続枠の境界だけを背景色で区切り、クリック領域は維持する。 */
+.cal-item.cal-adjacent:not(:focus-visible) { box-shadow: 0 -2px 0 var(--bg); }
 .cal-item-text, .cal-item-sub { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cal-item-sub { font-weight: 400; }
 .cal-best-mark { position: absolute; top: 1px; right: 3px; line-height: 1; }
@@ -785,6 +788,23 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 }
 .create-phase > .cal { margin-top: 0; }
 .create-phase .cal:last-child { margin-bottom: 0; }
+.selection-alert {
+  position: fixed;
+  z-index: 20;
+  bottom: calc(20px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: var(--radius);
+  color: var(--on-fg);
+  background: var(--fg);
+  font-size: .9rem;
+  font-weight: 600;
+  pointer-events: none;
+}
 .landing-footer {
   display: flex;
   justify-content: center;

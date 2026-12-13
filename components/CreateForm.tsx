@@ -15,7 +15,8 @@ function toWindow({ start, end }: { start: string; end: string }): [number, numb
   return [Date.parse(start), Date.parse(end)];
 }
 
-const BUSY_MESSAGE = "Googleカレンダーの予定と重なるため追加できません";
+const BUSY_MESSAGE = "Googleカレンダーの予定と重複しています";
+const OVERLAP_MESSAGE = "他の候補日時と重複しています";
 const CHECK_MESSAGE = "空き状況を確認できません。再試行するか、Googleカレンダーとの連携を解除してください";
 const DRAFT_KEY = "nc:draft";
 // 旧形式の下書きに含まれる description は読み捨てる
@@ -51,7 +52,15 @@ export function CreateForm() {
   const [duration, setDuration] = useState(60);
   const [allDay, setAllDay] = useState(false);
   const [starts, setStarts] = useState<number[]>([]);
-  const [message, setMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<{ text: string } | null>(null);
+  function setMessage(text: string | null) {
+    setNotice(text ? { text } : null);
+  }
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [drag, setDrag] = useState<CalRange | null>(null);
@@ -99,7 +108,8 @@ export function CreateForm() {
     return null;
   }
 
-  function toggle(start: Date) {
+  function toggle(start: Date, past = false) {
+    if (past) return setMessage("過去の日時は選択できません");
     const t = allDay ? zonedToUtc(civilOf(start, tz!), 0, 0, tz!).getTime() : start.getTime();
     const hit = starts.find((s) => allDay ? civilKey(civilOf(new Date(s), tz!)) === civilKey(civilOf(new Date(t), tz!)) : t === s || (t > s && t < s + ms));
     if (hit !== undefined) {
@@ -111,12 +121,13 @@ export function CreateForm() {
       setMessage("候補日時は1年先まで選択できます");
       return;
     }
+    if (starts.length >= MAX_SLOTS) return setMessage(`候補日時は${MAX_SLOTS}件まで選択できます`);
     const reason = blocked(t);
     if (reason) return setMessage(reason);
     const conflict = !allDay ? starts.find((s) => overlaps(t, t + ms, s, s + ms)) : undefined;
     if (conflict !== undefined) {
       shake(formRef.current?.querySelector(`[data-item="${conflict}"]`));
-      setMessage("既存の候補と重なるため追加できません");
+      setMessage(OVERLAP_MESSAGE);
       return;
     }
     setStarts([...starts, t]);
@@ -137,14 +148,23 @@ export function CreateForm() {
     }
     if (allDay) {
       const add = allowed.filter((t) => allDayEnd(t) > Date.now() && t <= Date.now() + MAX_FUTURE_MS);
+      if (!reason && starts.length >= MAX_SLOTS) reason = `候補日時は${MAX_SLOTS}件まで選択できます`;
+      if (!reason && !add.length) reason = allowed.length ? "本日から1年先までの日付を選択してください" : OVERLAP_MESSAGE;
       return { remove: [] as number[], add: add.slice(0, Math.max(0, MAX_SLOTS - starts.length)), reason };
     }
-    const { add, overlap } = planAdd(starts, allowed, ms, {
+    const { add, overlap, past, future, limit } = planAdd(starts, allowed, ms, {
       now: Date.now(),
       maxFutureMs: MAX_FUTURE_MS,
       maxSlots: MAX_SLOTS,
     });
-    return { remove: [] as number[], add, overlap, reason };
+    if (!add.length && !reason) {
+      if (!candidates.length) reason = "所要時間以上の範囲を選択してください";
+      else if (limit) reason = `候補日時は${MAX_SLOTS}件まで選択できます`;
+      else if (overlap || !allowed.length) reason = OVERLAP_MESSAGE;
+      else if (past) reason = "過去の日時は選択できません";
+      else if (future) reason = "候補日時は1年先まで選択できます";
+    }
+    return { remove: [] as number[], add, reason };
   }
 
   function commitRange(r: CalRange) {
@@ -155,7 +175,7 @@ export function CreateForm() {
     if (p.reason === BUSY_MESSAGE && p.add.length) {
       setMessage("Googleカレンダーの予定と重なる候補を除いて追加しました");
     } else {
-      setMessage(p.reason ?? (p.overlap && !p.add.length ? "既存の候補と重なるため追加できません" : null));
+      setMessage(p.reason ?? null);
     }
   }
 
@@ -244,6 +264,10 @@ export function CreateForm() {
           style={{ "--duration-progress": durationPosition(duration) } as React.CSSProperties}
           onChange={(e) => {
             const next = Number(e.target.value);
+            if (next > duration && sorted.some((t, i) => i > 0 && sorted[i - 1] + next * 60000 > t)) {
+              shake(e.currentTarget);
+              return setMessage(OVERLAP_MESSAGE);
+            }
             if (next > duration && starts.some((t) => intersectsRange(t, t + next * 60000, busyWindows))) {
               shake(e.currentTarget);
               return setMessage("Googleカレンダーの予定と重なるため所要時間を延ばせません");
@@ -304,7 +328,7 @@ export function CreateForm() {
             })()}
           />
         )}
-        {message && <p className="notice" role="alert">{message}</p>}
+        {notice && <p className="selection-alert" role="alert">{notice.text}</p>}
         {tz && sorted.length > 0 && (
           <div>
             <span className="label">選択中の候補（{sorted.length}件）</span>

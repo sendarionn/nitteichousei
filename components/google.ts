@@ -35,6 +35,12 @@ export function useGoogle() {
 
   const connect = useCallback((beforeLeave?: () => void) => {
     beforeLeave?.();
+    // 認証後の最初の描画でのみ、同じタブのテーマを引き継ぐ。
+    try {
+      sessionStorage.setItem("pop-google-return", JSON.stringify({
+        path: location.pathname, theme: document.documentElement.dataset.theme, expires: Date.now() + 600_000,
+      }));
+    } catch {}
     const returnTo = window.location.pathname + window.location.search;
     window.location.href = `/api/google/auth?returnTo=${encodeURIComponent(returnTo)}`;
   }, []);
