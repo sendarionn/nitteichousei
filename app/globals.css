@@ -391,7 +391,6 @@ button:disabled { cursor: not-allowed; }
   font-size: 0.9rem;
 }
 .google-bar .notice { flex-basis: 100%; margin: 0; }
-.google-state { width: 100%; display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap; }
 .connect-button { padding: 8px; }
 .disconnect-button { background: transparent; color: var(--accent, var(--fg)); border-color: currentColor; font-weight: 600; }
 
@@ -487,6 +486,8 @@ button:disabled { cursor: not-allowed; }
 .mp-day:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-count { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
 .cal-scroll {
+  /* スクロール内容が外枠の下隅を覆わないよう、1pxの罫線の内側に合わせる。 */
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
   position: relative;
   height: clamp(320px, 62vh, 560px);
   overflow: auto;
@@ -637,14 +638,14 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 /* 最多候補は枠や太字を追加せず、項目内の★とヒートマップで示す */
 
 /* 選択中の候補 */
-.slot-list { list-style: none; padding: 0; margin: 0; border-top: 1px solid var(--line); }
+.slot-list { list-style: none; padding: 0; margin: 0; }
+.slot-list li + li { border-top: 1px solid var(--line); }
 .slot-list li {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
   padding: 2px 0;
-  border-bottom: 1px solid var(--line);
 }
 
 /* 集計表: 日時列を固定して横スクロール */
@@ -804,6 +805,12 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   font-size: .9rem;
   font-weight: 600;
   pointer-events: none;
+}
+.selection-alert[data-overlap="true"] {
+  top: 50%;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  text-align: center;
 }
 .landing-footer {
   display: flex;

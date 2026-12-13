@@ -16,7 +16,7 @@ function toWindow({ start, end }: { start: string; end: string }): [number, numb
 }
 
 const BUSY_MESSAGE = "Googleカレンダーの予定と重複しています";
-const OVERLAP_MESSAGE = "他の候補日時と重複しています";
+const OVERLAP_MESSAGE = "既存の候補と重なるため追加できません";
 const CHECK_MESSAGE = "空き状況を確認できません。再試行するか、Googleカレンダーとの連携を解除してください";
 const DRAFT_KEY = "nc:draft";
 // 旧形式の下書きに含まれる description は読み捨てる
@@ -58,7 +58,7 @@ export function CreateForm() {
   }
   useEffect(() => {
     if (!notice) return;
-    const timer = window.setTimeout(() => setNotice(null), 4000);
+    const timer = window.setTimeout(() => setNotice(null), notice.text === OVERLAP_MESSAGE ? 2200 : 4000);
     return () => window.clearTimeout(timer);
   }, [notice]);
   const [error, setError] = useState<string | null>(null);
@@ -328,28 +328,33 @@ export function CreateForm() {
             })()}
           />
         )}
-        {notice && <p className="selection-alert" role="alert">{notice.text}</p>}
-        {tz && sorted.length > 0 && (
-          <div>
-            <span className="label">選択中の候補（{sorted.length}件）</span>
-            <ul className="slot-list">
-              {sorted.map((t) => (
-                <li key={t}>
-                  <span>{formatEventRange(new Date(t), new Date(endOf(t)), tz, allDay)}</span>
-                  <button
-                    type="button"
-                    className="icon-button plain"
-                    aria-label={`${formatEventRange(new Date(t), new Date(endOf(t)), tz, allDay)} を削除`}
-                    onClick={() => setStarts(starts.filter((s) => s !== t))}
-                  >
-                    <TrashIcon />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
+
+      {notice && (
+        <p className="selection-alert" data-overlap={notice.text === OVERLAP_MESSAGE} role="alert">
+          {notice.text}
+        </p>
+      )}
+      {tz && sorted.length > 0 && (
+        <div className="create-phase" role="group" aria-labelledby="selected-label">
+          <span id="selected-label" className="phase-title">選択中の候補（{sorted.length}件）</span>
+          <ul className="slot-list">
+            {sorted.map((t) => (
+              <li key={t}>
+                <span>{formatEventRange(new Date(t), new Date(endOf(t)), tz, allDay)}</span>
+                <button
+                  type="button"
+                  className="icon-button plain"
+                  aria-label={`${formatEventRange(new Date(t), new Date(endOf(t)), tz, allDay)} を削除`}
+                  onClick={() => setStarts(starts.filter((s) => s !== t))}
+                >
+                  <TrashIcon />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
 
       {error && (
         <p className="error" role="alert">

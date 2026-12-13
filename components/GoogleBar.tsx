@@ -11,12 +11,9 @@ export function GoogleBar({ google, beforeLeave }: { google: GoogleApi; beforeLe
   return (
     <div className="google-bar">
       {google.status === "connected" ? (
-        <div className="google-state">
-          <span>Googleカレンダーの予定を表示中（本人のみ）</span>
-          <button type="button" className="secondary connect-button disconnect-button" onClick={google.disconnect}>
-            Googleカレンダーとの連携を解除
-          </button>
-        </div>
+        <button type="button" className="secondary connect-button disconnect-button" onClick={google.disconnect}>
+          Googleカレンダーとの連携を解除
+        </button>
       ) : (
         <button type="button" className="primary connect-button" onClick={() => google.connect(beforeLeave)}>
           Googleカレンダーから空き時間を抽出
