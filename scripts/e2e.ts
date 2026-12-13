@@ -42,6 +42,18 @@ const created = await call("POST", "/api/events", {
 assert.equal(created.status, 201, created.text);
 const { id, adminToken } = created.json;
 console.log("作成", id);
+const allDayCreated = await call("POST", "/api/events", {
+  title: "E2E 終日",
+  durationMinutes: 60,
+  allDay: true,
+  timezone: "America/New_York",
+  starts: [day(7, 12)],
+});
+assert.equal(allDayCreated.status, 201, allDayCreated.text);
+const allDayEvent = (await call("GET", `/api/events/${allDayCreated.json.id}`)).json;
+assert.equal(allDayEvent.allDay, true);
+assert.ok(new Date(allDayEvent.slots[0].end).getTime() - new Date(allDayEvent.slots[0].start).getTime() >= 23 * 3600_000);
+assert.ok(new Date(allDayEvent.slots[0].end).getTime() - new Date(allDayEvent.slots[0].start).getTime() <= 25 * 3600_000);
 // イベント名は必須（未指定・空欄・空白のみは400）
 for (const title of [undefined, "", " 　"]) {
   const r = await call("POST", "/api/events", { title, durationMinutes: 60, timezone: "Asia/Tokyo", starts: [day(3, 1)] });
@@ -107,6 +119,29 @@ assert.deepEqual(own2.json.available.sort(), [s1, s3].sort());
 
 // 5. 管理API: 不正トークンは404、正しいトークンで集計取得
 const adminH = (t: string) => ({ "x-admin-token": t });
+
+// 終日イベントも日単位の候補で投票・確定し、ICSに日付として出力する
+const allDaySlot = allDayEvent.slots[0].id;
+const allDayResponse = await call("POST", `/api/events/${allDayCreated.json.id}/responses`, {
+  name: "終日参加者",
+  available: [allDaySlot],
+});
+assert.equal(allDayResponse.status, 201, allDayResponse.text);
+const allDayConfirmed = await call(
+  "POST",
+  "/api/admin/confirm",
+  { slotId: allDaySlot },
+  adminH(allDayCreated.json.adminToken),
+);
+assert.equal(allDayConfirmed.status, 200, allDayConfirmed.text);
+const allDayIcs = await call("GET", `/api/events/${allDayCreated.json.id}/ics`);
+assert.equal(allDayIcs.status, 200, allDayIcs.text);
+assert.match(allDayIcs.text, /DTSTART;VALUE=DATE:\d{8}/);
+assert.match(allDayIcs.text, /DTEND;VALUE=DATE:\d{8}/);
+const allDayPublic = await call("GET", `/api/events/${allDayCreated.json.id}`);
+assert.equal(allDayPublic.json.status, "confirmed");
+assert.deepEqual(allDayPublic.json.participants[0].available, [allDaySlot]);
+
 assert.equal((await call("GET", "/api/admin", undefined, adminH("x".repeat(32)))).status, 404);
 assert.equal((await call("GET", "/api/admin")).status, 404);
 const adm = await call("GET", "/api/admin", undefined, adminH(adminToken));
@@ -274,4 +309,5 @@ if (gs.json.configured) {
 
 await call("DELETE", "/api/admin", undefined, adminH(ev2.adminToken));
 await call("DELETE", "/api/admin", undefined, adminH(ev3.adminToken));
+await call("DELETE", "/api/admin", undefined, adminH(allDayCreated.json.adminToken));
 console.log("OK セキュリティ検証");

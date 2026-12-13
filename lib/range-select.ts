@@ -43,6 +43,10 @@ export function startsInRange(r: DayRange, durationMin: number, tz: string): num
   return out;
 }
 
+export function allDayStartsInRange(r: DayRange, tz: string): number[] {
+  return rangeDays(r).map((d) => at(d, 0, tz));
+}
+
 // 範囲と重なる区間（候補）かどうか
 export function intersectsRange(start: number, end: number, windows: [number, number][]): boolean {
   return windows.some(([s, e]) => start < e && end > s);

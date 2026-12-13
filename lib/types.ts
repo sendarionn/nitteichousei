@@ -17,6 +17,7 @@ export type PublicEvent = {
   title: string;
   description: string;
   durationMinutes: number;
+  allDay: boolean;
   timezone: string;
   status: "open" | "confirmed";
   confirmedSlotId: string | null;

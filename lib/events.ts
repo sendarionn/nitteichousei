@@ -6,6 +6,7 @@ import { PURGE_SQL } from "./schema.ts";
 import { hashToken, newEventId, newRowId, newSecretToken, tokenMatches } from "./tokens.ts";
 import { toParticipant, type PublicEvent, type StoredAnswer } from "./types.ts";
 import { EVENT_ID_RE, ROW_ID_RE, TOKEN_RE, type NewEventInput, type ParticipantInput } from "./validate.ts";
+import { addDays, civilOf, zonedToUtc } from "./time.ts";
 
 export class NotFoundError extends Error {}
 export class ConflictError extends Error {}
@@ -16,6 +17,7 @@ type EventRow = {
   title: string;
   description: string;
   duration_minutes: number;
+  all_day: boolean;
   timezone: string;
   status: "open" | "confirmed";
   confirmed_slot_id: string | null;
@@ -79,16 +81,19 @@ export async function createEvent(input: NewEventInput): Promise<{ id: string; a
     );
     if (c.h >= MAX_EVENTS_PER_HOUR || c.d >= MAX_EVENTS_PER_DAY || c.total >= MAX_EVENTS_TOTAL) throw new RateLimitError(3600);
     await q(
-      `insert into events (id, admin_token_hash, title, description, duration_minutes, timezone)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [id, hashToken(adminToken), input.title, input.description, input.durationMinutes, input.timezone],
+      `insert into events (id, admin_token_hash, title, description, duration_minutes, all_day, timezone)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, hashToken(adminToken), input.title, input.description, input.durationMinutes, input.allDay, input.timezone],
     );
     for (const s of input.starts) {
-      const end = new Date(s.getTime() + input.durationMinutes * 60000);
+      const start = input.allDay ? zonedToUtc(civilOf(s, input.timezone), 0, 0, input.timezone) : s;
+      const end = input.allDay
+        ? zonedToUtc(addDays(civilOf(start, input.timezone), 1), 0, 0, input.timezone)
+        : new Date(start.getTime() + input.durationMinutes * 60000);
       await q(`insert into slots (id, event_id, start_at, end_at) values ($1, $2, $3, $4)`, [
         newRowId(),
         id,
-        s.toISOString(),
+        start.toISOString(),
         end.toISOString(),
       ]);
     }
@@ -121,6 +126,7 @@ async function loadEvent(q: Query, row: EventRow): Promise<PublicEvent> {
     title: row.title,
     description: row.description,
     durationMinutes: row.duration_minutes,
+    allDay: row.all_day,
     timezone: row.timezone,
     status: row.status,
     confirmedSlotId: row.confirmed_slot_id,
@@ -129,7 +135,7 @@ async function loadEvent(q: Query, row: EventRow): Promise<PublicEvent> {
   };
 }
 
-const EVENT_COLS = `id, title, description, duration_minutes, timezone, status, confirmed_slot_id`;
+const EVENT_COLS = `id, title, description, duration_minutes, all_day, timezone, status, confirmed_slot_id`;
 
 export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
   if (!EVENT_ID_RE.test(id)) return null;

@@ -8,6 +8,7 @@ create table if not exists events (
   title text not null,
   description text not null default '',
   duration_minutes integer not null,
+  all_day boolean not null default false,
   timezone text not null,
   status text not null default 'open' check (status in ('open', 'confirmed')),
   confirmed_slot_id text,
@@ -15,6 +16,7 @@ create table if not exists events (
   created_at timestamptz not null default now()
 );
 create index if not exists events_created_idx on events (created_at);
+alter table events add column if not exists all_day boolean not null default false;
 create table if not exists slots (
   id text primary key,
   event_id text not null references events(id) on delete cascade,

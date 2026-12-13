@@ -1,6 +1,6 @@
 // 確定した予定をカレンダーへ登録するためのURLとICSを生成する
 
-import type { CivilDate } from "./time.ts";
+import { civilKey, civilOf, type CivilDate } from "./time.ts";
 
 export type CalendarEvent = {
   uid: string;
@@ -9,6 +9,8 @@ export type CalendarEvent = {
   url: string;
   start: Date;
   end: Date;
+  allDay?: boolean;
+  timezone?: string;
 };
 
 function utcBasic(d: Date): string {
@@ -24,10 +26,13 @@ function details(ev: CalendarEvent): string {
 }
 
 export function googleCalendarUrl(ev: CalendarEvent): string {
+  const dates = ev.allDay && ev.timezone
+    ? `${civilKey(civilOf(ev.start, ev.timezone)).replaceAll("-", "")}/${civilKey(civilOf(ev.end, ev.timezone)).replaceAll("-", "")}`
+    : `${utcBasic(ev.start)}/${utcBasic(ev.end)}`;
   const q = new URLSearchParams({
     action: "TEMPLATE",
     text: ev.title,
-    dates: `${utcBasic(ev.start)}/${utcBasic(ev.end)}`,
+    dates,
     details: details(ev),
   });
   return `https://calendar.google.com/calendar/render?${q}`;
@@ -40,14 +45,17 @@ export function googleCalendarDayUrl(c: CivilDate): string {
 }
 
 function outlookUrl(host: string, ev: CalendarEvent): string {
+  const start = ev.allDay && ev.timezone ? civilKey(civilOf(ev.start, ev.timezone)) : utcIso(ev.start);
+  const end = ev.allDay && ev.timezone ? civilKey(civilOf(ev.end, ev.timezone)) : utcIso(ev.end);
   const q = new URLSearchParams({
     path: "/calendar/action/compose",
     rru: "addevent",
     subject: ev.title,
-    startdt: utcIso(ev.start),
-    enddt: utcIso(ev.end),
+    startdt: start,
+    enddt: end,
     body: details(ev),
   });
+  if (ev.allDay) q.set("allday", "true");
   return `https://${host}/calendar/0/action/compose?${q}`;
 }
 
@@ -89,6 +97,12 @@ function fold(line: string): string {
 }
 
 export function buildIcs(ev: CalendarEvent, now = new Date()): string {
+  const start = ev.allDay && ev.timezone
+    ? `DTSTART;VALUE=DATE:${civilKey(civilOf(ev.start, ev.timezone)).replaceAll("-", "")}`
+    : `DTSTART:${utcBasic(ev.start)}`;
+  const end = ev.allDay && ev.timezone
+    ? `DTEND;VALUE=DATE:${civilKey(civilOf(ev.end, ev.timezone)).replaceAll("-", "")}`
+    : `DTEND:${utcBasic(ev.end)}`;
   const lines = [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
@@ -98,8 +112,8 @@ export function buildIcs(ev: CalendarEvent, now = new Date()): string {
     "BEGIN:VEVENT",
     `UID:${ev.uid}`,
     `DTSTAMP:${utcBasic(now)}`,
-    `DTSTART:${utcBasic(ev.start)}`,
-    `DTEND:${utcBasic(ev.end)}`,
+    start,
+    end,
     `SUMMARY:${escapeText(ev.title)}`,
     `DESCRIPTION:${escapeText(details(ev))}`,
     `URL:${ev.url}`,

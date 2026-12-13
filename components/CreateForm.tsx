@@ -2,9 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { formatDuration, formatRange, formatTime, overlaps } from "@/lib/time.ts";
+import { addDays, civilKey, civilOf, formatDuration, formatEventRange, formatTime, overlaps, zonedToUtc } from "@/lib/time.ts";
 import { DURATIONS, MAX_FUTURE_MS, MAX_SLOTS } from "@/lib/validate.ts";
-import { intersectsRange, planAdd, rangeWindows, startsInRange } from "@/lib/range-select.ts";
+import { allDayStartsInRange, intersectsRange, planAdd, rangeWindows, startsInRange } from "@/lib/range-select.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { TrashIcon } from "./icons.tsx";
@@ -12,7 +12,7 @@ import { WeekCalendar, type CalRange } from "./WeekCalendar.tsx";
 
 const DRAFT_KEY = "nc:draft";
 // 旧形式の下書きに含まれる description は読み捨てる
-type Draft = { title?: string; duration?: number; starts?: string[] };
+type Draft = { title?: string; duration?: number; allDay?: boolean; starts?: string[] };
 
 export function CreateForm() {
   const router = useRouter();
@@ -21,6 +21,7 @@ export function CreateForm() {
   const [titleMissing, setTitleMissing] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const [duration, setDuration] = useState(60);
+  const [allDay, setAllDay] = useState(false);
   const [starts, setStarts] = useState<number[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -40,22 +41,24 @@ export function CreateForm() {
         const d = JSON.parse(raw) as Draft;
         if (typeof d.title === "string") setTitle(d.title);
         if (typeof d.duration === "number" && DURATIONS.includes(d.duration)) setDuration(d.duration);
+        if (typeof d.allDay === "boolean") setAllDay(d.allDay);
         if (Array.isArray(d.starts)) setStarts(d.starts.map((s) => new Date(s).getTime()).filter((t) => t > Date.now()));
       } catch {}
     }
   }, []);
 
   const saveDraft = () => {
-    const d: Draft = { title, duration, starts: starts.map((t) => new Date(t).toISOString()) };
+    const d: Draft = { title, duration, allDay, starts: starts.map((t) => new Date(t).toISOString()) };
     sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
   };
 
-  const ms = duration * 60000;
+  const ms = (allDay ? 1440 : duration) * 60000;
+  const allDayEnd = (t: number) => zonedToUtc(addDays(civilOf(new Date(t), tz!), 1), 0, 0, tz!).getTime();
   const sorted = [...starts].sort((a, b) => a - b);
 
   function toggle(start: Date) {
-    const t = start.getTime();
-    const hit = starts.find((s) => t >= s && t < s + ms);
+    const t = allDay ? zonedToUtc(civilOf(start, tz!), 0, 0, tz!).getTime() : start.getTime();
+    const hit = starts.find((s) => allDay ? civilKey(civilOf(new Date(s), tz!)) === civilKey(civilOf(new Date(t), tz!)) : t >= s && t < s + ms);
     if (hit !== undefined) {
       setStarts(starts.filter((s) => s !== hit));
       setMessage(null);
@@ -65,7 +68,7 @@ export function CreateForm() {
       setMessage("候補日時は1年先まで選択できます");
       return;
     }
-    if (starts.some((s) => overlaps(t, t + ms, s, s + ms))) {
+    if (!allDay && starts.some((s) => overlaps(t, t + ms, s, s + ms))) {
       setMessage("既存の候補と重なるため追加できません");
       return;
     }
@@ -75,10 +78,14 @@ export function CreateForm() {
 
   function dragPlan(r: CalRange) {
     const windows = rangeWindows(r, tz!);
-    if (r.originKey !== null) return { remove: starts.filter((t) => intersectsRange(t, t + ms, windows)), add: [] as number[] };
+    if (r.originKey !== null) return { remove: starts.filter((t) => intersectsRange(t, allDay ? allDayEnd(t) : t + ms, windows)), add: [] as number[] };
+    if (allDay) {
+      const add = allDayStartsInRange(r, tz!).filter((t) => allDayEnd(t) > Date.now() && t <= Date.now() + MAX_FUTURE_MS && !starts.includes(t));
+      return { remove: [] as number[], add: add.slice(0, Math.max(0, MAX_SLOTS - starts.length)) };
+    }
     return {
       remove: [] as number[],
-      add: planAdd(starts, startsInRange(r, duration, tz!), ms, {
+      add: planAdd(starts, allDay ? allDayStartsInRange(r, tz!) : startsInRange(r, duration, tz!), ms, {
         now: Date.now(),
         maxFutureMs: MAX_FUTURE_MS,
         maxSlots: MAX_SLOTS,
@@ -110,6 +117,7 @@ export function CreateForm() {
         body: JSON.stringify({
           title,
           durationMinutes: duration,
+          allDay,
           timezone: tz,
           starts: sorted.map((t) => new Date(t).toISOString()),
         }),
@@ -146,17 +154,34 @@ export function CreateForm() {
           }}
         />
       </div>
-      <div className="field">
-        <label className="label" htmlFor="duration">
-          所要時間
-        </label>
-        <select id="duration" value={duration} onChange={(e) => setDuration(Number(e.target.value))}>
-          {DURATIONS.map((d) => (
-            <option key={d} value={d}>
-              {formatDuration(d)}
-            </option>
-          ))}
-        </select>
+      <div className={`field duration-field${allDay ? " disabled" : ""}`}>
+        <div className="duration-head">
+          <label className="label" htmlFor="duration">所要時間</label>
+          <output htmlFor="duration">{allDay ? "終日" : formatDuration(duration)}</output>
+        </div>
+        <input
+          id="duration"
+          className="duration-slider"
+          type="range"
+          min="15"
+          max="480"
+          step="15"
+          value={duration}
+          disabled={allDay}
+          style={{ "--duration-progress": `${((duration - 15) / 465) * 100}%` } as React.CSSProperties}
+          onChange={(e) => setDuration(Number(e.target.value))}
+        />
+        <div className="duration-scale" aria-hidden>
+          {Array.from({ length: 9 }, (_, h) => <span key={h}>{h}時間</span>)}
+        </div>
+        <div className="all-day-row">
+          <span>終日</span>
+          <button type="button" role="switch" aria-checked={allDay} className="all-day-switch" onClick={() => {
+            if (starts.length > 0) return setMessage("終日の設定を変更する前に候補日時を削除してください");
+            setAllDay((v) => !v);
+            setMessage(null);
+          }}><span /></button>
+        </div>
       </div>
 
       <div className="field">
@@ -165,6 +190,7 @@ export function CreateForm() {
         {tz && (
           <WeekCalendar
             tz={tz}
+            allDay={allDay}
             busy={busy}
             onCellClick={toggle}
             onRangeChange={(min, max) => setRange({ min, max })}
@@ -176,18 +202,18 @@ export function CreateForm() {
                 ...sorted.map((t) => ({
               key: String(t),
               start: new Date(t),
-              end: new Date(t + ms),
-              text: formatTime(new Date(t), tz),
+              end: new Date(allDay ? allDayEnd(t) : t + ms),
+              text: allDay ? "終日" : formatTime(new Date(t), tz),
               tone: "selected" as const,
               preview: p.remove.includes(t) ? ("remove" as const) : undefined,
               onClick: () => toggle(new Date(t)),
-              ariaLabel: `${formatRange(new Date(t), new Date(t + ms), tz)} を候補から削除`,
+              ariaLabel: `${formatEventRange(new Date(t), new Date(allDay ? allDayEnd(t) : t + ms), tz, allDay)} を候補から削除`,
                 })),
                 ...p.add.map((t) => ({
                   key: `ghost-${t}`,
                   start: new Date(t),
-                  end: new Date(t + ms),
-                  text: formatTime(new Date(t), tz),
+                  end: new Date(allDay ? allDayEnd(t) : t + ms),
+                  text: allDay ? "終日" : formatTime(new Date(t), tz),
                   tone: "ghost" as const,
                 })),
               ];
@@ -203,11 +229,11 @@ export function CreateForm() {
           <ul className="slot-list">
             {sorted.map((t) => (
               <li key={t}>
-                <span>{formatRange(new Date(t), new Date(t + ms), tz)}</span>
+                <span>{formatEventRange(new Date(t), new Date(allDay ? allDayEnd(t) : t + ms), tz, allDay)}</span>
                 <button
                   type="button"
                   className="icon-button plain"
-                  aria-label={`${formatRange(new Date(t), new Date(t + ms), tz)} を削除`}
+                  aria-label={`${formatEventRange(new Date(t), new Date(allDay ? allDayEnd(t) : t + ms), tz, allDay)} を削除`}
                   onClick={() => setStarts(starts.filter((s) => s !== t))}
                 >
                   <TrashIcon />

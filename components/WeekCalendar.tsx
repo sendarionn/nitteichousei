@@ -79,6 +79,8 @@ type DayProps = {
   tz: string;
   width: number;
   row: number;
+  step: number;
+  slots: number;
   isToday: boolean;
   active: boolean;
   interactive: boolean;
@@ -98,11 +100,11 @@ const DayColumn = memo(
   function DayColumn(p: DayProps) {
     const dayStart = zonedToUtc(p.day, 0, 0, p.tz).getTime();
     const dayEnd = zonedToUtc(addDays(p.day, 1), 0, 0, p.tz).getTime();
-    const px = (t: number) => ((Math.min(Math.max(t, dayStart), dayEnd) - dayStart) / 60000 / STEP) * p.row;
+    const px = (t: number) => ((Math.min(Math.max(t, dayStart), dayEnd) - dayStart) / 60000 / p.step) * p.row;
     // 確認リンクは予定時間の長さから独立した高さで「予定あり」の直下に置く
     const coarse = p.row >= 44;
     const linkH = coarse ? 48 : 44;
-    const dayH = SLOTS * p.row;
+    const dayH = p.slots * p.row;
     const busyBoxes = p.busy.map(([s, e]) => {
       const top = px(s);
       const height = Math.max(px(e) - top, 4);
@@ -119,11 +121,11 @@ const DayColumn = memo(
         </div>
         <div className="cal-day" style={{ height: dayH }}>
           {p.active &&
-            Array.from({ length: SLOTS }, (_, i) => {
-              const start = zonedToUtc(p.day, Math.floor((i * STEP) / 60), (i * STEP) % 60, p.tz);
+            Array.from({ length: p.slots }, (_, i) => {
+              const start = zonedToUtc(p.day, Math.floor((i * p.step) / 60), (i * p.step) % 60, p.tz);
               const cls = `cal-cell${i % 2 === 1 ? " cal-half" : ""}`;
               if (!p.interactive) return <div key={i} className={cls} style={{ height: p.row }} />;
-              const past = start.getTime() < p.nowMinute;
+              const past = p.step === 1440 ? dayEnd <= p.nowMinute : start.getTime() < p.nowMinute;
               return (
                 <button
                   key={i}
@@ -208,6 +210,8 @@ const DayColumn = memo(
     a.index === b.index &&
     a.width === b.width &&
     a.row === b.row &&
+    a.step === b.step &&
+    a.slots === b.slots &&
     a.isToday === b.isToday &&
     a.active === b.active &&
     a.interactive === b.interactive &&
@@ -229,16 +233,19 @@ export function WeekCalendar(props: {
   onCellClick?: (start: Date) => void;
   onRangeChange?: (min: Date, max: Date) => void;
   itemCountLabel?: string;
+  allDay?: boolean;
   // ドラッグによる範囲選択。onCellClick があれば枠・候補から、なければ候補からのみ始める
   onRangePreview?: (r: CalRange | null) => void;
   onRangeCommit?: (r: CalRange) => void;
 }) {
-  const { tz, items, busy = [], onCellClick, onRangeChange, itemCountLabel, onRangePreview, onRangeCommit } = props;
+  const { tz, items, busy = [], onCellClick, onRangeChange, itemCountLabel, onRangePreview, onRangeCommit, allDay = false } = props;
   const narrow = useMedia("(max-width: 640px)");
   const coarse = useMedia("(pointer: coarse)");
   const ready = narrow !== null && coarse !== null;
   const visible = narrow ? 3 : 7;
-  const row = coarse ? 44 : 24; // 30分枠の高さ。タッチ操作では44px
+  const step = allDay ? 1440 : STEP;
+  const slots = allDay ? 1 : SLOTS;
+  const row = allDay ? 64 : coarse ? 44 : 24;
 
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -289,7 +296,7 @@ export function WeekCalendar(props: {
     const init = civilOf(props.initialDate ?? new Date(), tz);
     const idx = dayDiff(start, narrow ? init : startOfWeek(init));
     el.scrollLeft = idx * dayWidth;
-    el.scrollTop = INITIAL_HOUR * (60 / STEP) * row;
+    el.scrollTop = allDay ? 0 : INITIAL_HOUR * (60 / STEP) * row;
     // 現在の枠の高さで位置を決めたので、高さ変更による補正の基準も合わせる
     prevRow.current = row;
     firstRef.current = idx;
@@ -385,8 +392,8 @@ export function WeekCalendar(props: {
     cleanup: () => void;
   };
   const gesture = useRef<Gesture | null>(null);
-  const geo = useRef({ dayWidth, row, count, start, tz, nowMinute });
-  geo.current = { dayWidth, row, count, start, tz, nowMinute };
+  const geo = useRef({ dayWidth, row, count, start, tz, nowMinute, step, slots, allDay });
+  geo.current = { dayWidth, row, count, start, tz, nowMinute, step, slots, allDay };
 
   // 表示領域内の座標から枠を求める（候補・予定の上でも同じ）
   const cellAt = (x: number, y: number): CellPos => {
@@ -395,12 +402,17 @@ export function WeekCalendar(props: {
     const { dayWidth: dw, row: rh, count: n } = geo.current;
     const d = Math.floor((x - b.left - TIME_W + el.scrollLeft) / dw);
     const s = Math.floor((y - b.top - HEAD_H + el.scrollTop) / rh);
-    return { d: Math.min(Math.max(d, 0), n - 1), s: Math.min(Math.max(s, 0), SLOTS - 1) };
+    return { d: Math.min(Math.max(d, 0), n - 1), s: Math.min(Math.max(s, 0), geo.current.slots - 1) };
   };
-  const rangeOf = (g: Gesture): CalRange => ({
-    ...rectToRange(normalizeRect(g.start, g.cur), geo.current.start),
-    originKey: g.originKey,
-  });
+  const rangeOf = (g: Gesture): CalRange => {
+    const rect = normalizeRect(g.start, g.cur);
+    return {
+      ...(geo.current.allDay
+        ? { fromDay: addDays(geo.current.start, rect.d0), toDay: addDays(geo.current.start, rect.d1), fromMin: 0, toMin: 1440 }
+        : rectToRange(rect, geo.current.start)),
+      originKey: g.originKey,
+    };
+  };
   const endGesture = (g: Gesture) => {
     g.cleanup();
     if (g.timer !== null) clearTimeout(g.timer);
@@ -452,7 +464,7 @@ export function WeekCalendar(props: {
   const tap = (g: Gesture) => {
     if (g.originKey) return onItem(g.originKey);
     const { start: first0, tz: z, nowMinute: nm } = geo.current;
-    const min = g.start.s * STEP;
+    const min = g.start.s * geo.current.step;
     const t = zonedToUtc(addDays(first0, g.start.d), Math.floor(min / 60), min % 60, z);
     if (t.getTime() >= nm) onCell(t);
   };
@@ -563,7 +575,7 @@ export function WeekCalendar(props: {
     let d = Number(m[1]);
     let s = Number(m[2]);
     if (e.key === "ArrowUp") s = Math.max(0, s - 1);
-    else if (e.key === "ArrowDown") s = Math.min(SLOTS - 1, s + 1);
+    else if (e.key === "ArrowDown") s = Math.min(slots - 1, s + 1);
     else if (e.key === "ArrowLeft") d = Math.max(0, d - 1);
     else if (e.key === "ArrowRight") d = d + 1;
     else return;
@@ -592,9 +604,9 @@ export function WeekCalendar(props: {
   // Tabキーの到達先: 最後にフォーカスした枠、なければ表示中の今日以降の最初の日の 8:00（今日なら現在以降）
   const todayIndex = dayDiff(start, today);
   const defaultDay = Math.min(Math.max(first, todayIndex), first + visible - 1);
-  const nowSlot = Math.ceil((Date.now() - zonedToUtc(today, 0, 0, tz).getTime()) / 60000 / STEP);
+  const nowSlot = allDay ? 0 : Math.ceil((Date.now() - zonedToUtc(today, 0, 0, tz).getTime()) / 60000 / STEP);
   const defaultSlot =
-    defaultDay === todayIndex ? Math.min(SLOTS - 1, Math.max(INITIAL_HOUR * (60 / STEP), nowSlot)) : INITIAL_HOUR * (60 / STEP);
+    allDay ? 0 : defaultDay === todayIndex ? Math.min(SLOTS - 1, Math.max(INITIAL_HOUR * (60 / STEP), nowSlot)) : INITIAL_HOUR * (60 / STEP);
   const focusActive = focusCell && focusCell.d >= activeFrom && focusCell.d < activeTo;
   const tabDay = focusActive ? focusCell.d : defaultDay;
   const tabSlot = focusActive ? focusCell.s : defaultSlot;
@@ -620,7 +632,7 @@ export function WeekCalendar(props: {
         : `${firstDay.y}年${firstDay.m}月–${lastDay.y}年${lastDay.m}月`;
 
   return (
-    <div className={`cal${dragRect ? " cal-dragging" : ""}`}>
+    <div className={`cal${allDay ? " cal-all-day" : ""}${dragRect ? " cal-dragging" : ""}`}>
       <div className="cal-nav">
         <button type="button" className="secondary" onClick={() => goTo(first - visible)} disabled={first === 0} aria-label="前の期間">
           ←
@@ -657,8 +669,8 @@ export function WeekCalendar(props: {
         <div className="cal-inner" style={{ width: TIME_W + count * dayWidth }}>
           <div className="cal-timecol" style={{ width: TIME_W }}>
             <div className="cal-corner" />
-            <div className="cal-times" style={{ height: SLOTS * row }}>
-              {Array.from({ length: 24 }, (_, h) => (
+            <div className="cal-times" style={{ height: slots * row }}>
+              {!allDay && Array.from({ length: 24 }, (_, h) => (
                 <div key={h} className="cal-time" style={{ top: h * 2 * row }}>
                   {h > 0 ? `${h}:00` : ""}
                 </div>
@@ -687,6 +699,8 @@ export function WeekCalendar(props: {
                   tz={tz}
                   width={dayWidth}
                   row={row}
+                  step={step}
+                  slots={slots}
                   isToday={key === todayKey}
                   active={active}
                   interactive={Boolean(onCellClick)}

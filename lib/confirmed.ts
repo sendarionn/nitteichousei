@@ -15,6 +15,8 @@ export function calendarEventOf(ev: PublicEvent, origin: string): CalendarEvent 
     url: `${origin}/e/${ev.id}`,
     start: new Date(slot.start),
     end: new Date(slot.end),
+    allDay: ev.allDay,
+    timezone: ev.timezone,
   };
 }
 

@@ -122,6 +122,26 @@ input, textarea, select {
 }
 select { width: auto; min-width: 10rem; }
 
+.duration-head, .all-day-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.duration-head .label { margin: 0; }
+.duration-head output { font-weight: 600; font-variant-numeric: tabular-nums; }
+.duration-slider { --duration-progress: 0%; appearance: none; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.duration-slider::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(to right, var(--fg) 0 var(--duration-progress), var(--past) var(--duration-progress) 100%); }
+.duration-slider::-moz-range-track { height: 10px; border-radius: 5px; background: var(--past); }
+.duration-slider::-moz-range-progress { height: 10px; border-radius: 5px; background: var(--fg); }
+.duration-slider::-webkit-slider-thumb { appearance: none; width: 5px; height: 28px; margin-top: -9px; border: 0; border-radius: 2px; background: var(--fg); }
+.duration-slider::-moz-range-thumb { width: 5px; height: 28px; border: 0; border-radius: 2px; background: var(--fg); }
+.duration-slider:disabled { cursor: not-allowed; opacity: 0.4; }
+.duration-scale { display: grid; grid-template-columns: repeat(9, 1fr); margin-top: -4px; color: var(--muted); font-size: 0.7rem; }
+.duration-scale span { text-align: center; white-space: nowrap; }
+.duration-scale span:first-child { text-align: left; }
+.duration-scale span:last-child { text-align: right; }
+.all-day-row { margin-top: 18px; min-height: 44px; }
+.all-day-switch { position: relative; width: 52px; height: 30px; padding: 0; border: 1px solid var(--line-strong); border-radius: 15px; background: var(--past); }
+.all-day-switch span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--fg); transition: transform 150ms ease; }
+.all-day-switch[aria-checked="true"] { background: var(--line-strong); }
+.all-day-switch[aria-checked="true"] span { transform: translateX(22px); }
+
 /* フォーカスは文字色の枠線＋背景色の余白で、黒地の要素上でも見えるようにする */
 :focus-visible {
   outline: 2px solid var(--fg);
@@ -245,6 +265,7 @@ button:disabled { cursor: not-allowed; }
   scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
 }
+.cal-all-day .cal-scroll { height: auto; }
 .cal-inner { display: flex; position: relative; }
 .cal-timecol {
   position: sticky;
@@ -535,4 +556,5 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   .results .name { max-width: 5rem; }
   .results-vote { --when-w: 6.5rem; --num-w: 2.75rem; --self-w: 3.25rem; }
   .connect-button, .cal-add { width: 100%; min-width: 0; }
+  .duration-scale span:nth-child(even) { visibility: hidden; }
 }

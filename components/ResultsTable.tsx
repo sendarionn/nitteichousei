@@ -1,4 +1,4 @@
-import { formatRange } from "@/lib/time.ts";
+import { formatEventRange } from "@/lib/time.ts";
 import { bestSlotIds, tally, type PublicEvent } from "@/lib/types.ts";
 
 // 投票画面で自分の列を編集するための状態。VoteForm の選択状態と保存処理を共用する
@@ -59,7 +59,7 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfColumn 
             {ev.slots.map((s) => {
               const isBest = best.has(s.id);
               const isConfirmed = ev.confirmedSlotId === s.id;
-              const when = formatRange(new Date(s.start), new Date(s.end), ev.timezone);
+              const when = formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay);
               const on = self?.selected.has(s.id) ?? false;
               return (
                 <tr key={s.id} className={isBest || isConfirmed ? "best" : undefined}>

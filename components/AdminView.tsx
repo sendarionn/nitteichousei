@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { calendarLinks, confirmedSlot } from "@/lib/confirmed.ts";
-import { formatDuration, formatRangeLong } from "@/lib/time.ts";
+import { formatDuration, formatEventRangeLong } from "@/lib/time.ts";
 import type { PublicEvent } from "@/lib/types.ts";
 import { AdminPanel } from "./AdminPanel.tsx";
 import { CalendarLinks } from "./CalendarLinks.tsx";
@@ -110,7 +110,7 @@ export function AdminView() {
     <>
       <p className="eyebrow">管理ページ</p>
       <h1>{ev.title}</h1>
-      <p className="meta">所要時間 {formatDuration(ev.durationMinutes)}</p>
+      <p className="meta">所要時間 {ev.allDay ? "終日" : formatDuration(ev.durationMinutes)}</p>
       <TzNote tz={ev.timezone} />
 
       <section>
@@ -126,7 +126,7 @@ export function AdminView() {
         <>
           <section className="confirmed">
             <p className="label">開催日時（確定）</p>
-            <p className="confirmed-when">{formatRangeLong(new Date(slot.start), new Date(slot.end), ev.timezone)}</p>
+            <p className="confirmed-when">{formatEventRangeLong(new Date(slot.start), new Date(slot.end), ev.timezone, ev.allDay)}</p>
           </section>
           <CalendarLinks links={calendarLinks(ev, origin)} />
           <section>

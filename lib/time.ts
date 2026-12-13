@@ -115,6 +115,16 @@ export function formatRangeLong(start: Date, end: Date, tz: string): string {
   return `${s.y}年${formatRange(start, end, tz).replace("/", "月").replace("(", "日(")}`;
 }
 
+export function formatEventRange(start: Date, end: Date, tz: string, allDay = false): string {
+  return allDay ? `${formatDay(civilOf(start, tz))} 終日` : formatRange(start, end, tz);
+}
+
+export function formatEventRangeLong(start: Date, end: Date, tz: string, allDay = false): string {
+  if (!allDay) return formatRangeLong(start, end, tz);
+  const c = civilOf(start, tz);
+  return `${c.y}年${c.m}月${c.d}日(${WEEKDAYS[weekdayOf(c)]}) 終日`;
+}
+
 export function formatDuration(min: number): string {
   if (min < 60) return `${min}分`;
   const h = Math.floor(min / 60);

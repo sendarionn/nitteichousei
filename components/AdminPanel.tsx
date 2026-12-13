@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { formatRange, formatTime } from "@/lib/time.ts";
+import { formatEventRange, formatTime } from "@/lib/time.ts";
 import { bestSlotIds, tally, type PublicEvent } from "@/lib/types.ts";
 import { candidateRange, isBusy } from "./candidateRange.ts";
 import { useBusy, useGoogle } from "./google.ts";
@@ -34,7 +34,7 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
     setError(null);
     setWarning(null);
     setSubmitting(true);
-    const when = formatRange(new Date(slot.start), new Date(slot.end), ev.timezone);
+    const when = formatEventRange(new Date(slot.start), new Date(slot.end), ev.timezone, ev.allDay);
     // 確定直前に最新の空き状況を取得する
     let conflict = false;
     if (connected) {
@@ -74,6 +74,7 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
               <GoogleBar google={google} />
               <WeekCalendar
                 tz={ev.timezone}
+                allDay={ev.allDay}
                 initialDate={new Date(ev.slots[0].start)}
                 busy={viewBusy}
                 itemCountLabel="候補"
@@ -82,13 +83,13 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
                   key: s.id,
                   start: new Date(s.start),
                   end: new Date(s.end),
-                  text: formatTime(new Date(s.start), ev.timezone),
+                  text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
                   sub: `${t[s.id]}人${isBusy(s, viewBusy) ? "・予定あり" : ""}`,
                   tone: s.id === selected ? "selected" : "candidate",
                   heat: heatLevel(t[s.id], ev.participants.length),
                   best: best.has(s.id),
                   pressed: s.id === selected,
-                  ariaLabel: `${formatRange(new Date(s.start), new Date(s.end), ev.timezone)} 参加${t[s.id]}人${best.has(s.id) ? "、最多" : ""}を確定候補に選択`,
+                  ariaLabel: `${formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay)} 参加${t[s.id]}人${best.has(s.id) ? "、最多" : ""}を確定候補に選択`,
                   onClick: () => setSelected(s.id),
                 }))}
               />
@@ -106,7 +107,7 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
               <input type="radio" name="slot" checked={selected === s.id} onChange={() => setSelected(s.id)} />
               <span className="confirm-when">
                 {best.has(s.id) && <span aria-label="最多">★ </span>}
-                {formatRange(new Date(s.start), new Date(s.end), ev.timezone)}
+                {formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay)}
                 {connected && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
               </span>
               <span className="confirm-count">{t[s.id]}人</span>

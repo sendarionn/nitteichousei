@@ -48,3 +48,21 @@ test("Googleカレンダー日表示URLは列の日付を使う", () => {
   // 年末の日付境界
   assert.equal(googleCalendarDayUrl(civilOf(new Date("2026-12-31T15:00:00Z"), "Asia/Tokyo")), "https://calendar.google.com/calendar/u/0/r/day/2027/1/1");
 });
+
+test("終日はGoogleとICSへ日付として渡す", () => {
+  const allDay = {
+    ...ev,
+    start: new Date("2026-03-08T05:00:00Z"),
+    end: new Date("2026-03-09T04:00:00Z"),
+    allDay: true,
+    timezone: "America/New_York",
+  };
+  const google = new URL(googleCalendarUrl(allDay));
+  assert.equal(google.searchParams.get("dates"), "20260308/20260309");
+  const outlook = new URL(outlookComUrl(allDay));
+  assert.equal(outlook.searchParams.get("allday"), "true");
+  assert.equal(outlook.searchParams.get("startdt"), "2026-03-08");
+  const ics = buildIcs(allDay);
+  assert.ok(ics.includes("DTSTART;VALUE=DATE:20260308\r\n"));
+  assert.ok(ics.includes("DTEND;VALUE=DATE:20260309\r\n"));
+});

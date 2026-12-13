@@ -65,3 +65,15 @@ test("新規DBには email 列を作らない", async () => {
   assert.deepEqual(cols.rows.map((r) => r.column_name), ["id", "event_id", "name", "edit_token_hash", "created_at", "updated_at"]);
   await db.close();
 });
+
+test("既存イベントには終日フラグをfalseで追加する", async () => {
+  const { PGlite } = await import("@electric-sql/pglite");
+  const db = await PGlite.create();
+  await db.exec(OLD_SCHEMA);
+  await db.exec(SCHEMA);
+  const cols = await db.query<{ column_name: string }>(`select column_name from information_schema.columns where table_name = 'events'`);
+  assert.ok(cols.rows.some((r) => r.column_name === "all_day"));
+  await db.query(`insert into events (id, admin_token_hash, title, duration_minutes, timezone) values ('a', 'a', 'a', 60, 'UTC')`);
+  const row = await db.query<{ all_day: boolean }>(`select all_day from events where id = 'a'`);
+  assert.equal(row.rows[0].all_day, false);
+});

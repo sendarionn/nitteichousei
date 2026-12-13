@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { formatRange, formatTime } from "@/lib/time.ts";
+import { formatEventRange, formatTime } from "@/lib/time.ts";
 import { tallyWithOwn, type PublicEvent } from "@/lib/types.ts";
 import { isBusy } from "./candidateRange.ts";
 import { CopyField } from "./CopyField.tsx";
@@ -254,6 +254,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
             <GoogleBar google={google} />
             <WeekCalendar
               tz={ev.timezone}
+              allDay={ev.allDay}
               initialDate={new Date(ev.slots[0].start)}
               busy={busy}
               itemCountLabel="候補"
@@ -266,12 +267,12 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
                 const changing = preview?.ids.includes(s.id) && on !== preview.add;
                 const count = counts[s.id];
                 const conflict = connected && isBusy(s, busy);
-                const when = formatRange(new Date(s.start), new Date(s.end), ev.timezone);
+                const when = formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay);
                 return {
                   key: s.id,
                   start: new Date(s.start),
                   end: new Date(s.end),
-                  text: formatTime(new Date(s.start), ev.timezone),
+                  text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
                   sub: `${count}人${conflict ? "・予定あり" : ""}`,
                   tone: on ? "selected" : "candidate",
                   heat: heatLevel(count, Math.max(ev.participants.length, ...Object.values(counts))),

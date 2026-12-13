@@ -23,6 +23,21 @@ test("イベント作成の入力検証", () => {
   assert.throws(() => parseNewEvent({ title: "a", durationMinutes: 60, timezone: "Asia/Tokyo", starts: ["2026-01-01T00:00:00Z"] }, now), InputError);
 });
 
+test("終日イベントはタイムゾーンの日付境界へ正規化する", () => {
+  const r = parseNewEvent({
+    title: "終日",
+    durationMinutes: 60,
+    allDay: true,
+    timezone: "America/New_York",
+    starts: ["2026-03-08T16:00:00Z", "2026-03-08T20:00:00Z"],
+  }, new Date("2026-03-01T00:00:00Z"));
+  assert.equal(r.allDay, true);
+  assert.deepEqual(r.starts.map((d) => d.toISOString()), ["2026-03-08T05:00:00.000Z"]);
+  assert.equal(parseNewEvent({ title: "通常", durationMinutes: 75, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] }, now).durationMinutes, 75);
+  assert.equal(parseNewEvent({ title: "通常", durationMinutes: 480, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] }, now).durationMinutes, 480);
+  assert.throws(() => parseNewEvent({ title: "通常", durationMinutes: 495, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] }, now), InputError);
+});
+
 test("イベント名は必須。未指定・空欄・空白のみ・101文字以上はエラー", () => {
   const base = { durationMinutes: 60, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] };
   for (const title of [undefined, null, "", " ", " 　\t"]) {
