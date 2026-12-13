@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alignIndex, guardCalendarClick, monthGrid, startOfWeek } from "../lib/calendar-nav.ts";
+import { alignIndex, guardCalendarClick, monthGrid, shiftMonth, startOfWeek } from "../lib/calendar-nav.ts";
 import { civilKey } from "../lib/time.ts";
 
 test("週の初日は月曜", () => {
@@ -17,6 +17,13 @@ test("月間表示: 1日を含む週の月曜から42日", () => {
   const d = monthGrid(2026, 12);
   assert.equal(civilKey(d[0]), "2026-11-30");
   assert.ok(d.some((c) => civilKey(c) === "2026-12-31"));
+});
+
+test("月の移動: 1か月ずつ、年をまたぐ", () => {
+  assert.deepEqual(shiftMonth(2026, 11, 1), { y: 2026, m: 12 });
+  assert.deepEqual(shiftMonth(2026, 12, 1), { y: 2027, m: 1 });
+  assert.deepEqual(shiftMonth(2027, 1, -1), { y: 2026, m: 12 });
+  assert.deepEqual(shiftMonth(2027, 2, -1), { y: 2027, m: 1 });
 });
 
 test("表示の先頭: 広い画面は週の先頭、狭い画面は日単位、負は0", () => {

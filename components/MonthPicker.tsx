@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { monthGrid } from "@/lib/calendar-nav.ts";
+import { monthGrid, shiftMonth } from "@/lib/calendar-nav.ts";
 import { civilKey, formatDay, type CivilDate } from "@/lib/time.ts";
 
 const WEEKDAYS = ["月", "火", "水", "木", "金", "土", "日"];
 
-// 年月表示から開く日付選択。年と月を直接選び、日付を押すとその日を含む期間へ移動して閉じる
+// 年月表示から開く日付選択。矢印で1か月ずつ移動し、日付を押すとその日を含む期間へ移動して閉じる
 export function MonthPicker(props: {
   id: string;
   min: CivilDate; // これより前の日付は選べない（カレンダーの開始日）
@@ -19,9 +19,10 @@ export function MonthPicker(props: {
   toggleRef: React.RefObject<HTMLButtonElement | null>;
 }) {
   const { min, maxYear, today, viewFrom, viewTo, onPick, onClose, toggleRef } = props;
-  const [y, setY] = useState(viewFrom.y);
-  const [m, setM] = useState(viewFrom.m);
+  const [{ y, m }, setYm] = useState({ y: viewFrom.y, m: viewFrom.m });
   const ref = useRef<HTMLDivElement>(null);
+  const prevRef = useRef<HTMLButtonElement>(null);
+  const nextRef = useRef<HTMLButtonElement>(null);
   const minKey = civilKey(min);
   const fromKey = civilKey(viewFrom);
   const toKey = civilKey(viewTo);
@@ -50,24 +51,34 @@ export function MonthPicker(props: {
     };
   }, [onClose, toggleRef]);
 
-  const years = Array.from({ length: Math.max(maxYear, y) - min.y + 1 }, (_, i) => min.y + i);
+  // 開始日の月から、翌年と候補の最も遅い年のうち遅い方の12月まで
+  const ym = y * 12 + m;
+  const canPrev = ym > min.y * 12 + min.m;
+  const canNext = ym < maxYear * 12 + 12;
+  const move = (n: number) => {
+    const next = shiftMonth(y, m, n);
+    setYm(next);
+    // 端に達して押したボタンが無効になったら、反対側の矢印へフォーカスを移す
+    const v = next.y * 12 + next.m;
+    if (n < 0 && v <= min.y * 12 + min.m) nextRef.current?.focus();
+    if (n > 0 && v >= maxYear * 12 + 12) prevRef.current?.focus();
+  };
   return (
     <div className="month-picker" id={props.id} ref={ref} role="dialog" aria-label="日付を選択">
       <div className="mp-head">
-        <select aria-label="年" value={y} onChange={(e) => setY(Number(e.target.value))}>
-          {years.map((v) => (
-            <option key={v} value={v}>
-              {v}年
-            </option>
-          ))}
-        </select>
-        <select aria-label="月" value={m} onChange={(e) => setM(Number(e.target.value))}>
-          {Array.from({ length: 12 }, (_, i) => i + 1).map((v) => (
-            <option key={v} value={v}>
-              {v}月
-            </option>
-          ))}
-        </select>
+        <button ref={prevRef} type="button" className="mp-arrow" aria-label="前の月" disabled={!canPrev} onClick={() => move(-1)}>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden focusable={false}>
+            <path d="M10 3.5L5.5 8l4.5 4.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <span className="mp-label" aria-live="polite">
+          {y}年{m}月
+        </span>
+        <button ref={nextRef} type="button" className="mp-arrow" aria-label="次の月" disabled={!canNext} onClick={() => move(1)}>
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden focusable={false}>
+            <path d="M6 3.5L10.5 8 6 12.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
       </div>
       <div className="mp-grid">
         {WEEKDAYS.map((w) => (
