@@ -37,9 +37,14 @@ test("イベント名は任意。空欄・空白のみは既定名、101文字�
 });
 
 test("参加者の登録: 名前必須、available 省略は未回答", () => {
-  assert.deepEqual(parseParticipant({ name: "A", email: "" }, ["s1"], true), { name: "A", email: null });
+  assert.deepEqual(parseParticipant({ name: "A" }, ["s1"], true), { name: "A" });
   assert.throws(() => parseParticipant({ name: " " }, ["s1"], true), InputError);
-  assert.throws(() => parseParticipant({ name: "A", email: "bad" }, ["s1"], true), InputError);
+});
+
+test("メールアドレスは受け付けず、旧クライアントが送っても結果に含めない", () => {
+  assert.deepEqual(parseParticipant({ name: "A", email: "a@example.com" }, ["s1"], true), { name: "A" });
+  assert.deepEqual(parseParticipant({ name: "A", email: "bad" }, ["s1"], true), { name: "A" });
+  assert.deepEqual(parseParticipant({ email: "a@example.com", available: ["s1"] }, ["s1"], false), { available: ["s1"] });
 });
 
 test("参加者の更新: 指定した項目のみ、[] は全候補不参加、不明な候補は拒否", () => {

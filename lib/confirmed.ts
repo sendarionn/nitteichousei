@@ -18,14 +18,17 @@ export function calendarEventOf(ev: PublicEvent, origin: string): CalendarEvent 
   };
 }
 
-export type CalendarLinks = { label: string; href: string; download?: boolean }[];
+// primary: 確定後の画面で主要ボタンとして先頭に表示する
+export type CalendarLinks = { label: string; href: string; download?: boolean; primary?: boolean }[];
+
+// いずれも予定作成画面へのURLかICSファイルで、カレンダーへの書き込み権限や事前の連携は不要
 
 export function calendarLinks(ev: PublicEvent, origin: string): CalendarLinks {
   const c = calendarEventOf(ev, origin);
   if (!c) return [];
   const ics = `${origin}/api/events/${ev.id}/ics`;
   return [
-    { label: "Googleカレンダー", href: googleCalendarUrl(c) },
+    { label: "Googleカレンダーに追加", href: googleCalendarUrl(c), primary: true },
     { label: "Appleカレンダー", href: ics, download: true },
     { label: "Outlook.com", href: outlookComUrl(c) },
     { label: "Microsoft 365", href: microsoft365Url(c) },

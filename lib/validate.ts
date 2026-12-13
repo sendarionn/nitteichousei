@@ -48,28 +48,18 @@ export function parseNewEvent(body: unknown, now = new Date()): NewEventInput {
 }
 
 // 参加者の登録・更新
-// - name / email: 省略時は変更しない（登録時は name 必須）
+// - name: 省略時は変更しない（登録時は必須）
 // - available: 参加する候補IDの配列。省略時は回答を変更しない。[] は全候補に不参加
+// メールアドレスは受け付けない。旧クライアントが email を送っても無視し、保存しない
 export type ParticipantInput = {
   name?: string;
-  email?: string | null;
   available?: string[];
 };
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-// allowEmail が false（メール通知が無効）の場合、メールアドレスは受け取らず保存しない
-export function parseParticipant(body: unknown, slotIds: string[], creating: boolean, allowEmail = true): ParticipantInput {
+export function parseParticipant(body: unknown, slotIds: string[], creating: boolean): ParticipantInput {
   const b = (body ?? {}) as Record<string, unknown>;
   const out: ParticipantInput = {};
   if (creating || "name" in b) out.name = str(b.name, "名前", 50, true);
-  if (!allowEmail) {
-    if (creating) out.email = null;
-  } else if (creating || "email" in b) {
-    const e = str(b.email, "メールアドレス", 254, false);
-    if (e && !EMAIL_RE.test(e)) throw new InputError("メールアドレスの形式が正しくありません");
-    out.email = e || null;
-  }
   if ("available" in b && b.available !== undefined) {
     if (!Array.isArray(b.available)) throw new InputError("回答が不正です");
     const valid = new Set(slotIds);

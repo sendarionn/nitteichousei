@@ -1,6 +1,5 @@
 import { deleteParticipant, getOwnParticipant, getSlotIds, updateParticipant } from "@/lib/events.ts";
 import { handle, json, readJson } from "@/lib/http.ts";
-import { emailEnabled } from "@/lib/mail.ts";
 import { limitRequest } from "@/lib/rate-limit.ts";
 import { parseParticipant } from "@/lib/validate.ts";
 
@@ -17,12 +16,12 @@ export function GET(req: Request, ctx: Ctx) {
   });
 }
 
-// 指定した項目だけを更新する（選択内容の自動保存、名前・メールの変更）
+// 指定した項目だけを更新する（選択内容の自動保存、名前の変更）
 export function PUT(req: Request, ctx: Ctx) {
   return handle(async () => {
     limitRequest(req, "update");
     const { id, pid } = await ctx.params;
-    const input = parseParticipant(await readJson(req), await getSlotIds(id), false, emailEnabled());
+    const input = parseParticipant(await readJson(req), await getSlotIds(id), false);
     await updateParticipant(id, pid, tokenOf(req), input);
     return json({ ok: true });
   });

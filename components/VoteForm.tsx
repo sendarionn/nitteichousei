@@ -20,13 +20,11 @@ async function errorOf(r: Response, fallback: string) {
   return (j as { error?: string }).error ?? fallback;
 }
 
-// mailEnabled が false（本番でメール送信が未設定）の場合、メールアドレスの入力欄を表示せず送信もしない
-export function VoteForm({ ev, mailEnabled }: { ev: PublicEvent; mailEnabled: boolean }) {
+export function VoteForm({ ev }: { ev: PublicEvent }) {
   const router = useRouter();
   const [creds, setCreds] = useState<Creds | null>(null);
   const [registeredName, setRegisteredName] = useState("");
   const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [answered, setAnswered] = useState(false);
   const [save, setSave] = useState<SaveState>("idle");
@@ -101,11 +99,10 @@ export function VoteForm({ ev, mailEnabled }: { ev: PublicEvent; mailEnabled: bo
           if (fromHash) setFormError("編集用URLが正しくありません");
           return;
         }
-        const j = (await r.json()) as { name: string; email: string | null; answered: boolean; available: string[] };
+        const j = (await r.json()) as { name: string; answered: boolean; available: string[] };
         setCreds(c);
         setRegisteredName(j.name);
         setName(j.name);
-        setEmail(j.email ?? "");
         setSelected(new Set(j.available));
         setAnswered(j.answered);
       })
@@ -137,7 +134,6 @@ export function VoteForm({ ev, mailEnabled }: { ev: PublicEvent; mailEnabled: bo
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          ...(mailEnabled ? { email } : {}),
           available: available || sel.length > 0 ? sel : undefined,
         }),
       });
@@ -168,7 +164,7 @@ export function VoteForm({ ev, mailEnabled }: { ev: PublicEvent; mailEnabled: bo
       const r = await fetch(`/api/events/${ev.id}/responses/${creds.participantId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "x-edit-token": creds.token },
-        body: JSON.stringify(mailEnabled ? { name, email } : { name }),
+        body: JSON.stringify({ name }),
       });
       if (!r.ok) throw new Error(await errorOf(r, "保存できませんでした"));
       setRegisteredName(name.trim());
@@ -208,7 +204,6 @@ export function VoteForm({ ev, mailEnabled }: { ev: PublicEvent; mailEnabled: bo
     setCreds(null);
     setRegisteredName("");
     setName("");
-    setEmail("");
     setSelected(new Set());
     setAnswered(false);
     setSave("idle");
@@ -301,22 +296,6 @@ export function VoteForm({ ev, mailEnabled }: { ev: PublicEvent; mailEnabled: bo
             </label>
             <input id="name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} autoComplete="name" />
           </div>
-          {mailEnabled && (
-            <div className="field">
-              <label className="label" htmlFor="email">
-                メールアドレス（任意）
-              </label>
-              <input
-                id="email"
-                type="email"
-                value={email}
-                maxLength={254}
-                onChange={(e) => setEmail(e.target.value)}
-                autoComplete="email"
-              />
-              <p className="hint">入力すると日程確定時に通知します。他の参加者には表示されません</p>
-            </div>
-          )}
           {formError && (
             <p className="error" role="alert">
               {formError}
@@ -340,7 +319,7 @@ export function VoteForm({ ev, mailEnabled }: { ev: PublicEvent; mailEnabled: bo
           </p>
           <div className="actions">
             <button type="button" className="link" onClick={() => setProfileOpen(true)}>
-              {mailEnabled ? "名前・メールアドレスを変更" : "名前を変更"}
+              名前を変更
             </button>
             <button type="button" className="link" onClick={startNew}>
               別の人として回答

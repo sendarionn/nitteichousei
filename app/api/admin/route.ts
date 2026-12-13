@@ -1,6 +1,5 @@
 import { deleteEvent, getEventByAdminToken } from "@/lib/events.ts";
 import { handle, json } from "@/lib/http.ts";
-import { emailEnabled } from "@/lib/mail.ts";
 import { limitRequest } from "@/lib/rate-limit.ts";
 
 // 管理トークンはURLのパスに含めず（アクセスログに残さないため）、ヘッダーで受け取る
@@ -11,7 +10,7 @@ export function GET(req: Request) {
     limitRequest(req, "admin");
     const ev = await getEventByAdminToken(adminTokenOf(req));
     if (!ev) return json({ error: "見つかりません" }, 404);
-    return json({ ...ev, emailEnabled: emailEnabled() });
+    return json(ev);
   });
 }
 

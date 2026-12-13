@@ -7,7 +7,6 @@ import { OwnResponseDelete } from "@/components/OwnResponseDelete.tsx";
 import { VoteForm } from "@/components/VoteForm.tsx";
 import { calendarLinks, confirmedSlot } from "@/lib/confirmed.ts";
 import { getPublicEvent } from "@/lib/events.ts";
-import { emailEnabled } from "@/lib/mail.ts";
 import { appOrigin } from "@/lib/origin.ts";
 import { formatDuration, formatRangeLong } from "@/lib/time.ts";
 
@@ -46,7 +45,7 @@ export default async function EventPage({ params }: Props) {
           </section>
         </>
       ) : (
-        <VoteForm ev={ev} mailEnabled={emailEnabled()} />
+        <VoteForm ev={ev} />
       )}
     </>
   );

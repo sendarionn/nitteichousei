@@ -5,6 +5,9 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import pg from "pg";
 
+// メール通知の廃止後は email 列がないが、移行前のDBから書き出す場合も含めない
+const withoutEmail = ({ email: _email, ...row }: Record<string, unknown>) => row;
+
 const out = process.argv[2];
 const url = process.env.DATABASE_URL;
 if (!url || !out) {
@@ -18,7 +21,7 @@ try {
   await client.query("begin isolation level repeatable read read only");
   const data: Record<string, unknown[]> = {};
   for (const t of ["events", "slots", "participants", "answers"]) {
-    data[t] = (await client.query(`select * from ${t}`)).rows;
+    data[t] = (await client.query(`select * from ${t}`)).rows.map(withoutEmail);
   }
   await client.query("commit");
   mkdirSync(dirname(out), { recursive: true });

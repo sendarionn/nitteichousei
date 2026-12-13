@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import { emailEnabled } from "@/lib/mail.ts";
 import { RETENTION_DAYS } from "@/lib/retention.ts";
 
 export const metadata: Metadata = { title: "プライバシーと削除 - 日程調整" };
@@ -7,7 +6,6 @@ export const dynamic = "force-dynamic";
 
 export default function PrivacyPage() {
   const contact = process.env.CONTACT_URL;
-  const mail = emailEnabled();
   return (
     <>
       <h1>プライバシーと削除</h1>
@@ -17,10 +15,9 @@ export default function PrivacyPage() {
         <ul>
           <li>イベント名・説明・所要時間・候補日時・タイムゾーン</li>
           <li>参加者が入力した名前と、各候補日時への参加・不参加</li>
-          {mail && <li>日程確定の通知を希望した参加者のメールアドレス（他の参加者や主催者には表示しません）</li>}
           <li>管理用・編集用のトークン（ハッシュ化した値のみ）</li>
         </ul>
-        <p>アカウント登録はなく、広告や第三者の分析ツールは使用していません</p>
+        <p>メールアドレスは収集しません。アカウント登録はなく、広告や第三者の分析ツールは使用していません</p>
       </section>
 
       <section>

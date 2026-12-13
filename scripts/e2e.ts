@@ -1,10 +1,8 @@
-// メール通知が無効な本番構成（npm start で RESEND 未設定）では MAIL_ENABLED=0 を指定する
 // 主催者1人・参加者4人で、作成→投票→編集→確定→ICSまでをAPI経由で検証する
 // 使い方: BASE_URL=http://localhost:3000 npm run e2e
 import assert from "node:assert/strict";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-const MAIL = process.env.MAIL_ENABLED !== "0";
 
 async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
   const r = await fetch(BASE + path, {
@@ -60,7 +58,7 @@ const pb = `/api/events/${id}/responses/${b.json.participantId}`;
 const tb = { "x-edit-token": b.json.editToken };
 for (const av of [[s2], [s2, s3], [s3]]) assert.equal((await call("PUT", pb, { available: av }, tb)).status, 200);
 
-// 3. 公開APIにメールアドレスが出ず、未回答と全候補不参加が区別される
+// 3. 旧クライアントが送ったメールアドレスは保存・返却されず、未回答と全候補不参加が区別される
 const pub = await call("GET", `/api/events/${id}`);
 assert.equal(pub.text.includes("example.com"), false);
 const byName = Object.fromEntries(pub.json.participants.map((p: any) => [p.name, p]));
@@ -76,11 +74,12 @@ assert.equal((await call("GET", pa)).status, 403);
 assert.equal((await call("GET", pa, undefined, tb)).status, 403);
 assert.equal((await call("PUT", pa, { available: [s2] }, tb)).status, 403);
 const own = await call("GET", pa, undefined, { "x-edit-token": a.json.editToken });
-assert.equal(own.json.email, MAIL ? "sato@example.com" : null);
-assert.equal((await call("PUT", pa, { name: "佐藤花子" }, { "x-edit-token": a.json.editToken })).status, 200);
+assert.equal("email" in own.json, false);
+assert.equal(own.text.includes("example.com"), false);
+assert.equal((await call("PUT", pa, { name: "佐藤花子", email: "sato2@example.com" }, { "x-edit-token": a.json.editToken })).status, 200);
 const own2 = await call("GET", pa, undefined, { "x-edit-token": a.json.editToken });
 assert.equal(own2.json.name, "佐藤花子");
-assert.equal(own2.json.email, MAIL ? "sato@example.com" : null);
+assert.equal(own2.text.includes("example.com"), false);
 assert.deepEqual(own2.json.available.sort(), [s1, s3].sort());
 
 // 5. 管理API: 不正トークンは404、正しいトークンで集計取得
@@ -89,8 +88,8 @@ assert.equal((await call("GET", "/api/admin", undefined, adminH("x".repeat(32)))
 assert.equal((await call("GET", "/api/admin")).status, 404);
 const adm = await call("GET", "/api/admin", undefined, adminH(adminToken));
 assert.equal(adm.status, 200);
-assert.equal(adm.json.emailCount, MAIL ? 2 : 0);
-assert.equal(adm.json.emailEnabled, MAIL);
+assert.equal("emailCount" in adm.json || "emailEnabled" in adm.json, false);
+assert.equal(adm.text.includes("example.com"), false);
 
 // 確定前のICSは取得できない
 assert.equal((await call("GET", `/api/events/${id}/ics`)).status, 404);
@@ -99,7 +98,7 @@ assert.equal((await call("GET", `/api/events/${id}/ics`)).status, 404);
 assert.equal((await call("POST", "/api/admin/confirm", { slotId: s3 }, adminH("y".repeat(32)))).status, 404);
 const conf = await call("POST", "/api/admin/confirm", { slotId: s3 }, adminH(adminToken));
 assert.equal(conf.status, 200, conf.text);
-assert.deepEqual(conf.json.mail, MAIL ? { total: 2, failed: 0 } : { total: 0, failed: 0 });
+assert.deepEqual(conf.json, { ok: true });
 assert.equal((await call("POST", "/api/admin/confirm", { slotId: s1 }, adminH(adminToken))).status, 409);
 
 // 7. 確定後は投票・編集を受け付けない
@@ -113,7 +112,8 @@ assert.match(ics.headers.get("content-type") ?? "", /text\/calendar/);
 assert.match(ics.text, /SUMMARY:E2E 定例会議/);
 const page = await call("GET", `/e/${id}`);
 assert.match(page.text, /開催日時（確定）/);
-assert.match(page.text, /calendar\.google\.com/);
+assert.match(page.text, /Googleカレンダーに追加/);
+assert.match(page.text, /calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
 assert.match(page.text, /outlook\.live\.com/);
 assert.match(page.text, /outlook\.office\.com/);
 assert.equal(page.text.includes("example.com"), false, "確定ページにメールアドレスが出ない");

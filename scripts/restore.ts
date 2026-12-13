@@ -21,7 +21,8 @@ try {
   // 外部キーの順に挿入する
   for (const t of ["events", "slots", "participants", "answers"]) {
     for (const row of data[t] ?? []) {
-      const cols = Object.keys(row);
+      // メール通知の廃止前のバックアップに含まれる参加者の email は復元しない
+      const cols = Object.keys(row).filter((c) => !(t === "participants" && c === "email"));
       await client.query(
         `insert into ${t} (${cols.join(", ")}) values (${cols.map((_, i) => `$${i + 1}`).join(", ")})`,
         cols.map((c) => row[c]),

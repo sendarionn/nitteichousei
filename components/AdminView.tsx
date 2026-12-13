@@ -11,13 +11,12 @@ import { CopyField } from "./CopyField.tsx";
 import { ResultsTable } from "./ResultsTable.tsx";
 import { TzNote } from "./TzNote.tsx";
 
-type AdminEvent = PublicEvent & { emailCount: number; emailEnabled: boolean };
 type State =
   | { kind: "loading" }
   | { kind: "missing" }
   | { kind: "error"; message: string }
   | { kind: "deleted" }
-  | { kind: "ok"; ev: AdminEvent };
+  | { kind: "ok"; ev: PublicEvent };
 
 function tokenFromHash(): string {
   const m = window.location.hash.match(/^#([0-9A-Za-z]{32})$/);
@@ -38,7 +37,7 @@ export function AdminView() {
       const j = await r.json().catch(() => ({}));
       if (r.status === 404) return setState({ kind: "missing" });
       if (!r.ok) return setState({ kind: "error", message: j.error ?? "読み込めませんでした" });
-      setState({ kind: "ok", ev: j as AdminEvent });
+      setState({ kind: "ok", ev: j as PublicEvent });
     } catch {
       setState({ kind: "error", message: "読み込めませんでした。通信状態を確認してください" });
     }
@@ -136,7 +135,7 @@ export function AdminView() {
             <p className="label">開催日時（確定）</p>
             <p className="confirmed-when">{formatRangeLong(new Date(slot.start), new Date(slot.end), ev.timezone)}</p>
             <p className="muted">
-              投票の受付を終了しました{ev.emailEnabled && ` ・ 通知対象 ${ev.emailCount}人`}
+              投票の受付を終了しました
             </p>
           </section>
           <CalendarLinks links={calendarLinks(ev, origin)} />

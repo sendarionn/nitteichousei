@@ -108,17 +108,11 @@ export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
   return row ? loadEvent(d.query, row) : null;
 }
 
-export async function getEventByAdminToken(token: string): Promise<(PublicEvent & { emailCount: number }) | null> {
+export async function getEventByAdminToken(token: string): Promise<PublicEvent | null> {
   if (!/^[0-9A-Za-z]{32}$/.test(token)) return null;
   const d = await db();
   const [row] = await d.query<EventRow>(`select ${EVENT_COLS} from events where admin_token_hash = $1`, [hashToken(token)]);
-  if (!row) return null;
-  const ev = await loadEvent(d.query, row);
-  const [c] = await d.query<{ n: number }>(
-    `select count(*)::int as n from participants where event_id = $1 and email is not null`,
-    [row.id],
-  );
-  return { ...ev, emailCount: c.n };
+  return row ? loadEvent(d.query, row) : null;
 }
 
 async function slotIdsOf(q: Query, eventId: string): Promise<string[]> {
@@ -160,8 +154,8 @@ export async function addParticipant(eventId: string, input: ParticipantInput) {
     const [c] = await q<{ n: number }>(`select count(*)::int as n from participants where event_id = $1`, [eventId]);
     if (c.n >= MAX_PARTICIPANTS) throw new ConflictError(`参加者は${MAX_PARTICIPANTS}人までです`);
     await q(
-      `insert into participants (id, event_id, name, email, edit_token_hash) values ($1, $2, $3, $4, $5)`,
-      [id, eventId, input.name, input.email ?? null, hashToken(editToken)],
+      `insert into participants (id, event_id, name, edit_token_hash) values ($1, $2, $3, $4)`,
+      [id, eventId, input.name, hashToken(editToken)],
     );
     if (input.available) await writeAvailability(q, eventId, id, input.available);
   });
@@ -169,8 +163,8 @@ export async function addParticipant(eventId: string, input: ParticipantInput) {
 }
 
 async function authParticipant(q: Query, eventId: string, participantId: string, token: string) {
-  const [p] = await q<{ id: string; name: string; email: string | null; edit_token_hash: string }>(
-    `select id, name, email, edit_token_hash from participants where id = $1 and event_id = $2`,
+  const [p] = await q<{ id: string; name: string; edit_token_hash: string }>(
+    `select id, name, edit_token_hash from participants where id = $1 and event_id = $2`,
     [participantId, eventId],
   );
   if (!p) throw new NotFoundError();
@@ -186,7 +180,7 @@ export async function getOwnParticipant(eventId: string, participantId: string, 
     [p.id],
   );
   const { answered, available } = toParticipant(p, rows);
-  return { name: p.name, email: p.email, answered, available };
+  return { name: p.name, answered, available };
 }
 
 export async function updateParticipant(eventId: string, participantId: string, token: string, input: ParticipantInput) {
@@ -195,7 +189,6 @@ export async function updateParticipant(eventId: string, participantId: string, 
     await lockOpenEvent(q, eventId);
     await authParticipant(q, eventId, participantId, token);
     if (input.name !== undefined) await q(`update participants set name = $1 where id = $2`, [input.name, participantId]);
-    if (input.email !== undefined) await q(`update participants set email = $1 where id = $2`, [input.email, participantId]);
     if (input.available) await writeAvailability(q, eventId, participantId, input.available);
     await q(`update participants set updated_at = now() where id = $1`, [participantId]);
   });
@@ -218,11 +211,7 @@ export async function confirmEvent(adminToken: string, slotId: string) {
       slotId,
       ev.id,
     ]);
-    const recipients = await q<{ name: string; email: string }>(
-      `select name, email from participants where event_id = $1 and email is not null order by created_at`,
-      [ev.id],
-    );
-    return { eventId: ev.id, recipients };
+    return { eventId: ev.id };
   });
 }
 

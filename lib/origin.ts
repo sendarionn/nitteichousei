@@ -1,7 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
 
-// メールやカレンダー登録用の絶対URLの起点
+// カレンダー登録・OAuth用の絶対URLの起点
 export async function appOrigin(): Promise<string> {
   const env = process.env.APP_URL;
   if (env) return env.replace(/\/$/, "");

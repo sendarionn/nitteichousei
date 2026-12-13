@@ -42,7 +42,7 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
       if (conflict) setWarning(`${when} にGoogleカレンダーの予定があります`);
     }
     const msg =
-      `${when} で確定します\n投票の受付を終了し、メールアドレスを登録した参加者に通知します` +
+      `${when} で確定します\n投票の受付を終了します` +
       (conflict ? "\n\nこの時間帯にGoogleカレンダーの予定があります" : "");
     if (!window.confirm(msg)) {
       setSubmitting(false);
