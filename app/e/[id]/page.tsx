@@ -8,7 +8,7 @@ import { VoteForm } from "@/components/VoteForm.tsx";
 import { calendarLinks, confirmedSlot } from "@/lib/confirmed.ts";
 import { getPublicEvent } from "@/lib/events.ts";
 import { appOrigin } from "@/lib/origin.ts";
-import { formatDuration, formatEventRangeLong } from "@/lib/time.ts";
+import { formatEventRangeLong } from "@/lib/time.ts";
 
 export const dynamic = "force-dynamic";
 
@@ -27,7 +27,6 @@ export default async function EventPage({ params }: Props) {
   return (
     <>
       <h1>{ev.title}</h1>
-      <p className="meta">所要時間 {ev.allDay ? "終日" : formatDuration(ev.durationMinutes)}</p>
       <TzNote tz={ev.timezone} />
 
       <div className="event-phases">

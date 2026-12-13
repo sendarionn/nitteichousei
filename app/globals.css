@@ -485,6 +485,39 @@ button:disabled { cursor: not-allowed; }
 }
 .mp-day:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-count { margin-left: auto; font-size: 0.8rem; color: var(--muted); }
+.cal-window { position: relative; }
+.cal-directions {
+  position: absolute;
+  inset: 34px 0 0;
+  pointer-events: none;
+  z-index: 6;
+}
+.cal-direction {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 22px;
+  background: var(--accent, var(--fg));
+  color: var(--on-fg);
+  box-shadow: 0 0 0 2px var(--bg);
+  font-size: .8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  pointer-events: auto;
+  touch-action: manipulation;
+}
+.cal-direction-left, .cal-direction-right { top: 50%; translate: 0 -50%; }
+.cal-direction-left { left: 0; }
+.cal-direction-right { right: 2px; flex-direction: row-reverse; }
+.cal-direction-up, .cal-direction-down { left: 0; flex-direction: column; gap: 0; }
+.cal-direction-up { top: 3px; }
+.cal-direction-down { bottom: 3px; flex-direction: column-reverse; }
 .cal-scroll {
   /* スクロール内容が外枠の下隅を覆わないよう、1pxの罫線の内側に合わせる。 */
   border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);

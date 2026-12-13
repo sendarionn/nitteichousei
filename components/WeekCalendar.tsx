@@ -14,7 +14,7 @@ import {
 import type { Busy } from "@/lib/types.ts";
 import { googleCalendarDayUrl } from "@/lib/calendar-links.ts";
 import { normalizeRect, rectToRange, type CellPos, type CellRect, type DayRange } from "@/lib/range-select.ts";
-import { alignIndex, guardCalendarClick, startOfWeek } from "@/lib/calendar-nav.ts";
+import { alignIndex, offscreenCandidates, guardCalendarClick, startOfWeek } from "@/lib/calendar-nav.ts";
 import { MonthPicker } from "./MonthPicker.tsx";
 
 export type CalItem = {
@@ -222,6 +222,66 @@ const DayColumn = memo(
     a.sel?.[1] === b.sel?.[1] &&
     a.tz === b.tz,
 );
+
+// スクロール中の再描画を案内ボタンに限定する。
+function CandidateDirections({ scrollRef, boxes, jump }: {
+  scrollRef: React.RefObject<HTMLDivElement | null>;
+  boxes: { item: CalItem; day: number; left: number; right: number; top: number; bottom: number }[];
+  jump: (day: number | null, detail: number) => void;
+}) {
+  const [view, setView] = useState<{ left: number; right: number; top: number; bottom: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return;
+    const measure = () => setView({
+      left: el.scrollLeft,
+      right: el.scrollLeft + el.clientWidth - TIME_W,
+      top: el.scrollTop,
+      bottom: el.scrollTop + el.clientHeight - HEAD_H,
+    });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    el.addEventListener("scroll", measure);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener("scroll", measure);
+    };
+  }, [scrollRef]);
+
+  if (!view) return null;
+  const groups = offscreenCandidates(boxes, view);
+  const labels = { left: "左", right: "右", up: "上", down: "下" };
+  const angles = { left: 180, right: 0, up: -90, down: 90 };
+  return (
+    <div className="cal-directions">
+      {Array.from(groups, ([direction, { target, count }]) => (
+        <button
+          key={direction}
+          type="button"
+          className={`cal-direction cal-direction-${direction}`}
+          aria-label={`${labels[direction]}に候補${count}件。最も近い候補に移動`}
+          onClick={(event) => {
+            const el = scrollRef.current;
+            if (!el) return;
+            jump(target.left < view.left - 1 || target.right > view.right + 1 ? target.day : null, event.detail);
+            const height = el.clientHeight - HEAD_H;
+            el.scrollTop = target.top - Math.max(0, (height - (target.bottom - target.top)) / 2);
+            // 移動後に描画される候補へフォーカスする。選択状態は変更しない。
+            requestAnimationFrame(() => {
+              el.querySelector<HTMLElement>(`[data-item="${CSS.escape(target.item.key)}"]`)?.focus({ preventScroll: true });
+            });
+          }}
+        >
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+            <path transform={`rotate(${angles[direction]} 8 8)`} d="M2 8h12M9 3l5 5-5 5" stroke="currentColor" fill="none" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {count}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 // 縦は時刻、横は日付が連続するカレンダー。作成・投票・管理画面で共用する
 export function WeekCalendar(props: {
@@ -645,6 +705,16 @@ export function WeekCalendar(props: {
     [busy],
   );
 
+  // 描画範囲外の日も含め、DayColumn と同じ最小高さで判定する。
+  const boxes = useMemo(() => items.filter((item) => item.tone !== "ghost").map((item) => {
+    const date = civilOf(item.start, tz);
+    const day = dayDiff(start, date);
+    const midnight = zonedToUtc(date, 0, 0, tz).getTime();
+    const top = allDay ? 0 : (item.start.getTime() - midnight) / 60000 / step * row;
+    const bottom = allDay ? row : Math.max(top + row, (item.end.getTime() - midnight) / 60000 / step * row);
+    return { item, day, left: day * dayWidth, right: (day + 1) * dayWidth, top, bottom };
+  }), [items, start, tz, allDay, dayWidth, step, row]);
+
   const inView = items.filter((it) => overlaps(it.start.getTime(), it.end.getTime(), rangeMin.getTime(), rangeMax.getTime())).length;
   // 年月表示から開く日付選択。年の選択肢は今年の翌年と、候補の最も遅い年まで
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -708,70 +778,78 @@ export function WeekCalendar(props: {
           </span>
         )}
       </div>
-      <div
-        className="cal-scroll"
-        ref={scrollRef}
-        onScroll={onScroll}
-        onPointerDownCapture={onPointerDownCapture}
-        onClickCapture={onClickCapture}
-        onContextMenu={(e) => gesture.current && e.preventDefault()}
-        onKeyDown={onKeyDown}
-        style={{ scrollPaddingLeft: TIME_W }}
-      >
-        <div className="cal-inner" style={{ width: TIME_W + count * dayWidth }}>
-          <div className="cal-timecol" style={{ width: TIME_W }}>
-            <div className="cal-corner" />
-            <div className="cal-times" style={{ height: slots * row }}>
-              {!allDay && Array.from({ length: 24 }, (_, h) => (
-                <div key={h} className="cal-time" style={{ top: h * 2 * row }}>
-                  {h > 0 ? `${h}:00` : ""}
-                </div>
-              ))}
+      <div className="cal-window">
+        <div
+          className="cal-scroll"
+          ref={scrollRef}
+          onScroll={onScroll}
+          onPointerDownCapture={onPointerDownCapture}
+          onClickCapture={onClickCapture}
+          onContextMenu={(e) => gesture.current && e.preventDefault()}
+          onKeyDown={onKeyDown}
+          style={{ scrollPaddingLeft: TIME_W }}
+        >
+          <div className="cal-inner" style={{ width: TIME_W + count * dayWidth }}>
+            <div className="cal-timecol" style={{ width: TIME_W }}>
+              <div className="cal-corner" />
+              <div className="cal-times" style={{ height: slots * row }}>
+                {!allDay && Array.from({ length: 24 }, (_, h) => (
+                  <div key={h} className="cal-time" style={{ top: h * 2 * row }}>
+                    {h > 0 ? `${h}:00` : ""}
+                  </div>
+                ))}
+              </div>
             </div>
+            {dayWidth > 0 &&
+              days.map((d, i) => {
+                const active = i >= activeFrom && i < activeTo;
+                const key = civilKey(d);
+                let dayItems: ItemView[] = [];
+                let dayBusy: [number, number][] = [];
+                if (active) {
+                  const ds = zonedToUtc(d, 0, 0, tz).getTime();
+                  const de = zonedToUtc(addDays(d, 1), 0, 0, tz).getTime();
+                  dayItems = items
+                    .filter((it) => overlaps(it.start.getTime(), it.end.getTime(), ds, de))
+                    .map(({ onClick, ...rest }) => ({ ...rest, clickable: Boolean(onClick) }));
+                  dayBusy = busyMs.filter(([s, e]) => s < de && e > ds);
+                }
+                return (
+                  <DayColumn
+                    key={key}
+                    index={i}
+                    day={d}
+                    tz={tz}
+                    width={dayWidth}
+                    row={row}
+                    step={step}
+                    slots={slots}
+                    isToday={key === todayKey}
+                    active={active}
+                    interactive={Boolean(onCellClick)}
+                    nowMinute={nowMinute}
+                    tabSlot={i === tabDay ? tabSlot : -1}
+                    items={dayItems}
+                    itemsSig={dayItems
+                      .map((it) => `${it.key}|${it.clickable}|${it.tone}|${it.best}|${it.heat}|${it.preview}|${it.text}|${it.sub}|${it.pressed}|${it.ariaLabel}|${it.start.getTime()}|${it.end.getTime()}`)
+                      .join(";")}
+                    busy={dayBusy}
+                    busySig={dayBusy.map(([s, e]) => `${s}-${e}`).join(";")}
+                    sel={dragRect && i >= dragRect.d0 && i <= dragRect.d1 ? [dragRect.s0, dragRect.s1] : null}
+                    onCell={onCell}
+                    onItem={onItem}
+                    onCellFocus={onCellFocus}
+                  />
+                );
+              })}
           </div>
-          {dayWidth > 0 &&
-            days.map((d, i) => {
-              const active = i >= activeFrom && i < activeTo;
-              const key = civilKey(d);
-              let dayItems: ItemView[] = [];
-              let dayBusy: [number, number][] = [];
-              if (active) {
-                const ds = zonedToUtc(d, 0, 0, tz).getTime();
-                const de = zonedToUtc(addDays(d, 1), 0, 0, tz).getTime();
-                dayItems = items
-                  .filter((it) => overlaps(it.start.getTime(), it.end.getTime(), ds, de))
-                  .map(({ onClick, ...rest }) => ({ ...rest, clickable: Boolean(onClick) }));
-                dayBusy = busyMs.filter(([s, e]) => s < de && e > ds);
-              }
-              return (
-                <DayColumn
-                  key={key}
-                  index={i}
-                  day={d}
-                  tz={tz}
-                  width={dayWidth}
-                  row={row}
-                  step={step}
-                  slots={slots}
-                  isToday={key === todayKey}
-                  active={active}
-                  interactive={Boolean(onCellClick)}
-                  nowMinute={nowMinute}
-                  tabSlot={i === tabDay ? tabSlot : -1}
-                  items={dayItems}
-                  itemsSig={dayItems
-                    .map((it) => `${it.key}|${it.clickable}|${it.tone}|${it.best}|${it.heat}|${it.preview}|${it.text}|${it.sub}|${it.pressed}|${it.ariaLabel}|${it.start.getTime()}|${it.end.getTime()}`)
-                    .join(";")}
-                  busy={dayBusy}
-                  busySig={dayBusy.map(([s, e]) => `${s}-${e}`).join(";")}
-                  sel={dragRect && i >= dragRect.d0 && i <= dragRect.d1 ? [dragRect.s0, dragRect.s1] : null}
-                  onCell={onCell}
-                  onItem={onItem}
-                  onCellFocus={onCellFocus}
-                />
-              );
-            })}
         </div>
+        {dayWidth > 0 && boxes.length > 0 && !dragRect && !pickerOpen && (
+          <CandidateDirections scrollRef={scrollRef} boxes={boxes} jump={(day, detail) => {
+            afterPick.current = detail > 0;
+            if (day !== null) goTo(day);
+          }} />
+        )}
       </div>
     </div>
   );

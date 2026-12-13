@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alignIndex, guardCalendarClick, monthGrid, shiftMonth, startOfWeek } from "../lib/calendar-nav.ts";
+import { alignIndex, offscreenCandidates, guardCalendarClick, monthGrid, shiftMonth, startOfWeek } from "../lib/calendar-nav.ts";
 import { civilKey } from "../lib/time.ts";
 
 test("週の初日は月曜", () => {
@@ -52,4 +52,19 @@ test("日付選択の後のクリック: 開いている間と、日付を押し
   // 日付選択と無関係なダブルクリックは扱う
   g = { pickerOpen: false, afterPick: false };
   assert.deepEqual(guardCalendarClick(g, 2), { block: false, afterPick: false });
+});
+
+test("画面外の候補は方向ごとにまとめ、最も近い枠へ案内する", () => {
+  const view = { left: 100, right: 400, top: 200, bottom: 600 };
+  const box = (left: number, top: number) => ({ left, right: left + 100, top, bottom: top + 40 });
+  const near = box(400, 320);
+  const groups = offscreenCandidates([
+    box(0, 100), box(600, 320), near, box(200, 160), box(200, 600),
+    box(350, 300), box(100, 180), box(200, 590),
+  ], view);
+  assert.equal(groups.size, 4);
+  assert.equal(groups.get("right")?.target, near);
+  assert.equal(groups.get("right")?.count, 2);
+  for (const d of ["left", "up", "down"] as const) assert.equal(groups.get(d)?.count, 1);
+  assert.equal(offscreenCandidates([box(100, 230)], view).size, 0);
 });

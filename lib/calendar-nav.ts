@@ -33,3 +33,32 @@ export function guardCalendarClick(g: PickGuard, detail: number): { block: boole
   if (g.afterPick && detail >= 2) return { block: true, afterPick: true };
   return { block: false, afterPick: false };
 }
+
+// 左右は日付、上下は表示中の日付にある候補の時刻を示す。
+// 座標は時刻列・日付見出しを除いたカレンダー本体のCSSピクセル。
+type Bounds = { left: number; right: number; top: number; bottom: number };
+export type Direction = "left" | "right" | "up" | "down";
+
+export function offscreenCandidates<T extends Bounds>(items: T[], view: Bounds) {
+  const groups = new Map<Direction, { count: number; target: T; distance: number }>();
+  for (const item of items) {
+    // 日幅の端数による1px未満の重なりは表示外とする。
+    const dx = Math.max(view.left - item.right, item.left - view.right);
+    const dy = Math.max(view.top - item.bottom, item.top - view.bottom);
+    let direction: Direction;
+    if (dx > -1) direction = item.left < view.left ? "left" : "right";
+    else if (dy > -1) direction = item.top < view.top ? "up" : "down";
+    else continue;
+    const distance = Math.hypot(Math.max(0, dx), Math.max(0, dy));
+    const group = groups.get(direction);
+    if (!group) groups.set(direction, { count: 1, target: item, distance });
+    else {
+      group.count++;
+      if (distance < group.distance) {
+        group.target = item;
+        group.distance = distance;
+      }
+    }
+  }
+  return groups;
+}
