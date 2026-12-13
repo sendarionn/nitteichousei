@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "イベントを作成 - 日程調整
 export default function NewEventPage() {
   return (
     <>
-      <h1>イベントを作成</h1>
+      <h1 className="new-title">イベントを作成</h1>
       <CreateForm />
     </>
   );

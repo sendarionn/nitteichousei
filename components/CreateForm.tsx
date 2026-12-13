@@ -126,7 +126,7 @@ export function CreateForm() {
   return (
     <form onSubmit={submit} noValidate>
       <div className="field">
-        <label className="label" htmlFor="title">
+        <label className="label label-with-required" htmlFor="title">
           イベント名<span className="tag tag-required">必須</span>
         </label>
         <input

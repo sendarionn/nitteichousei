@@ -99,7 +99,9 @@ select { width: auto; min-width: 10rem; }
 }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 1px; }
 input[aria-invalid="true"] { border: 2px solid var(--fg); }
-.tag-required { margin: 0 0 0 6px; font-weight: 400; }
+.label-with-required { display: flex; align-items: center; gap: 8px; }
+.tag-required { margin: 0; font-weight: 400; }
+.new-title { text-align: center; }
 
 button { font: inherit; cursor: pointer; color: inherit; }
 button:disabled { cursor: not-allowed; }
@@ -243,7 +245,7 @@ button:disabled { cursor: not-allowed; }
 .cal-head {
   position: sticky;
   top: 0;
-  z-index: 3;
+  z-index: 4;
   height: 34px;
   line-height: 34px;
   background: var(--bg);
@@ -286,24 +288,26 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   overflow: hidden;
 }
 .cal-busy span { padding: 1px 4px; background: var(--busy-label); }
-/* 予定ありの右端に置くGoogleカレンダーの確認リンク */
+/* 「予定あり」の直下に重ねるGoogleカレンダーの確認リンク */
 .cal-busy-link {
   position: absolute;
-  right: 0;
-  z-index: 2; /* 日付見出し(3)より下 */
+  left: 4px;
+  right: 4px;
+  z-index: 3;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: center;
-  padding-top: 3px;
+  padding: 6px 8px;
   background: var(--bg);
   border: 1px solid var(--line-strong);
-  border-radius: 3px;
+  border-radius: var(--radius);
   color: var(--fg);
-  font-size: 0.62rem;
-  line-height: 1.2;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  overflow: hidden;
+  font-size: 0.7rem;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  text-decoration: none;
+  white-space: normal;
   touch-action: manipulation;
 }
 @media (hover: hover) {

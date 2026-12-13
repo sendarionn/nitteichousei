@@ -99,19 +99,18 @@ const DayColumn = memo(
     const dayStart = zonedToUtc(p.day, 0, 0, p.tz).getTime();
     const dayEnd = zonedToUtc(addDays(p.day, 1), 0, 0, p.tz).getTime();
     const px = (t: number) => ((Math.min(Math.max(t, dayStart), dayEnd) - dayStart) / 60000 / STEP) * p.row;
-    // 予定ありの右端に置く確認リンク。短い予定でも押せる高さを確保し、列の中に収める
+    // 確認リンクは予定時間の長さから独立した高さで「予定あり」の直下に置く
     const coarse = p.row >= 44;
-    const linkW = coarse ? 32 : 28;
-    const linkH = coarse ? 44 : 24;
+    const linkH = coarse ? 48 : 44;
     const dayH = SLOTS * p.row;
     const busyBoxes = p.busy.map(([s, e]) => {
       const top = px(s);
       const height = Math.max(px(e) - top, 4);
-      const lh = Math.max(height, linkH);
-      return { top, height, linkTop: Math.max(0, Math.min(top, dayH - lh)), linkH: lh };
+      const linkTop = Math.max(0, Math.min(top + Math.min(height, 20), dayH - linkH));
+      return { top, height, linkTop };
     });
     const dayUrl = busyBoxes.length > 0 ? googleCalendarDayUrl(p.day) : "";
-    const dayLabel = `Googleカレンダーで確認（${formatDay(p.day)}）`;
+    const dayLabel = `Googleカレンダーで詳細を確認（${formatDay(p.day)}）`;
     return (
       <div className="cal-col" style={{ width: p.width }}>
         <div className={`cal-head${p.isToday ? " cal-today" : ""}`}>
@@ -142,7 +141,7 @@ const DayColumn = memo(
               );
             })}
           {busyBoxes.map((b, i) => (
-            <div key={`b${i}`} className="cal-busy" style={{ top: b.top, height: b.height, paddingRight: linkW }}>
+            <div key={`b${i}`} className="cal-busy" style={{ top: b.top, height: b.height }}>
               {b.height >= 18 && <span>予定あり</span>}
             </div>
           ))}
@@ -155,19 +154,17 @@ const DayColumn = memo(
               target="_blank"
               rel="noopener noreferrer"
               referrerPolicy="no-referrer"
-              style={{ top: b.linkTop, height: b.linkH, width: linkW }}
+              style={{ top: b.linkTop, minHeight: linkH }}
               aria-label={dayLabel}
               title={dayLabel}
             >
-              確認
+              Googleカレンダーで詳細を確認
             </a>
           ))}
           {p.items.map((it) => {
             const top = px(it.start.getTime());
             const height = Math.max(px(it.end.getTime()) - top, p.row);
-            // 確認リンクと重なる候補は右端を空けて、候補とリンクの両方を押せるようにする
-            const underLink = busyBoxes.some((b) => top < b.linkTop + b.linkH && top + height > b.linkTop);
-            const style = underLink ? { top, height, right: linkW + 3 } : { top, height };
+            const style = { top, height };
             const cls =
               `cal-item cal-${it.tone}${it.best ? " cal-best" : ""}` +
               (it.heat !== undefined ? ` cal-heat cal-heat-${it.heat}` : "") +
