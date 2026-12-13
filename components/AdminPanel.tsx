@@ -67,8 +67,8 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
 
   return (
     <>
-      <section>
-        <h2>投票状況</h2>
+      <section className="phase-card">
+        <h2 className="phase-title">投票状況</h2>
         <ViewSwitch
           page="admin"
           calendar={
@@ -98,8 +98,8 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
           table={<ResultsTable ev={ev} />}
         />
       </section>
-      <section>
-        <h2>開催日時を確定</h2>
+      <section className="phase-card">
+        <h2 className="phase-title">開催日時を確定</h2>
         <fieldset className="confirm-list">
           <legend className="visually-hidden">確定する日時</legend>
           {ev.slots.map((s) => (

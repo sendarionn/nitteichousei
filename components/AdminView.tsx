@@ -113,31 +113,36 @@ export function AdminView() {
       <p className="meta">所要時間 {ev.allDay ? "終日" : formatDuration(ev.durationMinutes)}</p>
       <TzNote tz={ev.timezone} />
 
-      <section>
-        <CopyField label="投票URL（共有用）" value={`${origin}/e/${ev.id}`} />
-        <CopyField
-          label="管理URL（非公開）"
-          value={`${origin}/admin#${token}`}
-          note="再表示できないため控えてください。知っている人は誰でも確定・削除できます"
-        />
-      </section>
+      <div className="event-phases">
+        <section className="phase-card">
+          <h2 className="phase-title">投票URL（共有用）</h2>
+          <CopyField label="投票URL（共有用）" value={`${origin}/e/${ev.id}`} />
+        </section>
+        <section className="phase-card">
+          <h2 className="phase-title">管理URL（非公開）</h2>
+          <CopyField
+            label="管理URL（非公開）"
+            value={`${origin}/admin#${token}`}
+            note="再表示できないため控えてください。知っている人は誰でも確定・削除できます"
+          />
+        </section>
 
-      {ev.status === "confirmed" && slot ? (
-        <>
-          <section className="confirmed">
-            <p className="label">開催日時（確定）</p>
-            <p className="confirmed-when">{formatEventRangeLong(new Date(slot.start), new Date(slot.end), ev.timezone, ev.allDay)}</p>
-          </section>
-          <CalendarLinks links={calendarLinks(ev, origin)} source="admin" />
-          <section>
-            <h2>投票結果</h2>
-            <ResultsTable ev={ev} />
-          </section>
-        </>
-      ) : (
-        <AdminPanel ev={ev} token={token} onConfirmed={() => void load(token)} />
-      )}
-
+        {ev.status === "confirmed" && slot ? (
+          <>
+            <section className="phase-card confirmed">
+              <h2 className="phase-title">開催日時（確定）</h2>
+              <p className="confirmed-when">{formatEventRangeLong(new Date(slot.start), new Date(slot.end), ev.timezone, ev.allDay)}</p>
+            </section>
+            <CalendarLinks links={calendarLinks(ev, origin)} source="admin" />
+            <section className="phase-card">
+              <h2 className="phase-title">投票結果</h2>
+              <ResultsTable ev={ev} />
+            </section>
+          </>
+        ) : (
+          <AdminPanel ev={ev} token={token} onConfirmed={() => void load(token)} />
+        )}
+      </div>
       <section className="danger-zone">
         <button type="button" className="secondary icon-text" onClick={remove} disabled={deleting}>
           <TrashIcon />

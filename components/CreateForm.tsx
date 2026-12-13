@@ -228,7 +228,7 @@ export function CreateForm() {
 
   return (
     <form ref={formRef} onSubmit={submit} noValidate>
-      <div className="create-phase">
+      <div className="phase-card">
         <label className="phase-title label-with-required" htmlFor="title">
           イベント名<span className="tag tag-required">必須</span>
         </label>
@@ -249,7 +249,7 @@ export function CreateForm() {
           }}
         />
       </div>
-      <div className="create-phase duration-field" role="group" aria-labelledby="duration-label">
+      <div className="phase-card duration-field" role="group" aria-labelledby="duration-label">
         <label id="duration-label" className="phase-title" htmlFor="duration">所要時間</label>
         <output htmlFor="duration">{allDay ? "終日" : formatDuration(duration)}</output>
         <input
@@ -292,7 +292,7 @@ export function CreateForm() {
         }}><span /></button>
       </div>
 
-      <div className="create-phase" role="group" aria-labelledby="candidate-label">
+      <div className="phase-card" role="group" aria-labelledby="candidate-label">
         <span id="candidate-label" className="phase-title">候補日時</span>
         {tz && (
           <WeekCalendar
@@ -336,7 +336,7 @@ export function CreateForm() {
         </p>
       )}
       {tz && sorted.length > 0 && (
-        <div className="create-phase" role="group" aria-labelledby="selected-label">
+        <div className="phase-card" role="group" aria-labelledby="selected-label">
           <span id="selected-label" className="phase-title">選択中の候補（{sorted.length}件）</span>
           <ul className="slot-list">
             {sorted.map((t) => (

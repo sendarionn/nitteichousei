@@ -30,22 +30,24 @@ export default async function EventPage({ params }: Props) {
       <p className="meta">所要時間 {ev.allDay ? "終日" : formatDuration(ev.durationMinutes)}</p>
       <TzNote tz={ev.timezone} />
 
-      {ev.status === "confirmed" && slot ? (
-        <>
-          <section className="confirmed">
-            <p className="label">開催日時（確定）</p>
-            <p className="confirmed-when">{formatEventRangeLong(new Date(slot.start), new Date(slot.end), ev.timezone, ev.allDay)}</p>
-          </section>
-          <CalendarLinks links={calendarLinks(ev, await appOrigin())} source="vote" />
-          <section>
-            <h2>投票結果</h2>
-            <ResultsTable ev={ev} />
-            <OwnResponseDelete eventId={ev.id} />
-          </section>
-        </>
-      ) : (
-        <VoteForm ev={ev} />
-      )}
+      <div className="event-phases">
+        {ev.status === "confirmed" && slot ? (
+          <>
+            <section className="phase-card confirmed">
+              <h2 className="phase-title">開催日時（確定）</h2>
+              <p className="confirmed-when">{formatEventRangeLong(new Date(slot.start), new Date(slot.end), ev.timezone, ev.allDay)}</p>
+            </section>
+            <CalendarLinks links={calendarLinks(ev, await appOrigin())} source="vote" />
+            <section className="phase-card">
+              <h2 className="phase-title">投票結果</h2>
+              <ResultsTable ev={ev} />
+              <OwnResponseDelete eventId={ev.id} />
+            </section>
+          </>
+        ) : (
+          <VoteForm ev={ev} />
+        )}
+      </div>
     </>
   );
 }

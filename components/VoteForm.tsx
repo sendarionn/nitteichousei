@@ -259,79 +259,79 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
   })();
 
   return (
-    <section>
-      <h2>参加できる日時を選択</h2>
-      <ViewSwitch
-        page="vote"
-        calendar={
-          <WeekCalendar
-            toolbar={<GoogleBar google={google} />}
-            tz={ev.timezone}
-            allDay={ev.allDay}
-            initialDate={new Date(ev.slots[0].start)}
-            busy={busy}
-            itemCountLabel="候補"
-            onRangeChange={(min, max) => setRange({ min, max })}
-            onRangePreview={setDrag}
-            onRangeCommit={commitRange}
-            items={ev.slots.map((s) => {
-              const on = selected.has(s.id);
-              const preview = drag ? rangeSelection(drag) : null;
-              const changing = preview?.ids.includes(s.id) && on !== preview.add;
-              const count = counts[s.id];
-              const conflict = connected && isBusy(s, busy);
-              const when = formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay);
-              return {
-                key: s.id,
-                start: new Date(s.start),
-                end: new Date(s.end),
-                text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
-                sub: `${count}人${conflict ? "・予定あり" : ""}`,
-                tone: on ? "selected" : "candidate",
-                heat: heatLevel(count, Math.max(ev.participants.length, ...Object.values(counts))),
-                preview: changing ? "change" : undefined,
-                pressed: on,
-                onClick: () => toggle(s.id),
-                ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${conflict ? "、予定あり" : ""}`,
-              };
-            })}
-          />
-        }
-        table={
-          <ResultsTable
-            ev={ev}
-            self={{ participantId: ownId, selected, answered, counts, onToggle: toggle }}
-          />
-        }
-      />
+    <div className="event-phases">
+      <section className="phase-card">
+        <h2 className="phase-title">参加できる日時を選択</h2>
+        <ViewSwitch
+          page="vote"
+          calendar={
+            <WeekCalendar
+              toolbar={<GoogleBar google={google} />}
+              tz={ev.timezone}
+              allDay={ev.allDay}
+              initialDate={new Date(ev.slots[0].start)}
+              busy={busy}
+              itemCountLabel="候補"
+              onRangeChange={(min, max) => setRange({ min, max })}
+              onRangePreview={setDrag}
+              onRangeCommit={commitRange}
+              items={ev.slots.map((s) => {
+                const on = selected.has(s.id);
+                const preview = drag ? rangeSelection(drag) : null;
+                const changing = preview?.ids.includes(s.id) && on !== preview.add;
+                const count = counts[s.id];
+                const conflict = connected && isBusy(s, busy);
+                const when = formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay);
+                return {
+                  key: s.id,
+                  start: new Date(s.start),
+                  end: new Date(s.end),
+                  text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
+                  sub: `${count}人${conflict ? "・予定あり" : ""}`,
+                  tone: on ? "selected" : "candidate",
+                  heat: heatLevel(count, Math.max(ev.participants.length, ...Object.values(counts))),
+                  preview: changing ? "change" : undefined,
+                  pressed: on,
+                  onClick: () => toggle(s.id),
+                  ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${conflict ? "、予定あり" : ""}`,
+                };
+              })}
+            />
+          }
+          table={
+            <ResultsTable
+              ev={ev}
+              self={{ participantId: ownId, selected, answered, counts, onToggle: toggle }}
+            />
+          }
+        />
 
-      <div className="vote-status">
-        <span role="status" data-save={save} className={save === "error" ? "error" : undefined}>
-          {status}
-        </span>
-        {save === "error" && (
-          <button type="button" className="link" onClick={() => void flush()}>
-            再試行
+        <div className="vote-status">
+          <span role="status" data-save={save} className={save === "error" ? "error" : undefined}>
+            {status}
+          </span>
+          {save === "error" && (
+            <button type="button" className="link" onClick={() => void flush()}>
+              再試行
+            </button>
+          )}
+          <button type="button" className="link" onClick={declineAll} disabled={busyAction}>
+            参加できる日がない
           </button>
-        )}
-        <button type="button" className="link" onClick={declineAll} disabled={busyAction}>
-          参加できる日がない
-        </button>
-      </div>
+        </div>
+      </section>
 
       {!creds || profileOpen ? (
         <form
-          className="register"
+          className="phase-card register"
           noValidate
           onSubmit={(e) => {
             e.preventDefault();
             void (creds ? updateProfile() : register());
           }}
         >
+          <h2 className="phase-title"><label htmlFor="name">名前</label></h2>
           <div className="field">
-            <label className="label" htmlFor="name">
-              名前
-            </label>
             <input id="name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} autoComplete="name" />
             <p className="hint">名前と回答は投票URLを知っている人全員に表示されます</p>
           </div>
@@ -352,7 +352,8 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
           </div>
         </form>
       ) : (
-        <div className="me">
+        <section className="phase-card me">
+          <h2 className="phase-title">自分の回答</h2>
           <div className="me-head">
             <p>
               <strong>{registeredName}</strong> さんとして回答中
@@ -372,7 +373,6 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
           <details>
             <summary>別の端末で編集</summary>
             <CopyField
-              hideLabel
               label="回答の編集用URL"
               value={editUrl(ev.id, creds)}
               note="知っている人は誰でもこの回答を編集・削除できます。他の人に共有しないでください"
@@ -383,8 +383,8 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
               {formError}
             </p>
           )}
-        </div>
+        </section>
       )}
-    </section>
+    </div>
   );
 }

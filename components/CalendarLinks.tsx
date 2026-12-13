@@ -22,8 +22,8 @@ export function CalendarLinks({ links, source }: { links: Links; source: "vote" 
     sendMetric("cal_add", `${source}.${l.id}`);
   };
   return (
-    <div>
-      <h2>カレンダーに登録</h2>
+    <section className="phase-card">
+      <h2 className="phase-title">カレンダーに登録</h2>
       {main.map((l) => (
         <a key={l.id} className="primary cal-add" href={l.href} onClick={count(l)} {...attrs(l)}>
           {l.label}
@@ -38,6 +38,6 @@ export function CalendarLinks({ links, source }: { links: Links; source: "vote" 
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }

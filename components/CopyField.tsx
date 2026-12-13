@@ -3,14 +3,13 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon, CopyIcon } from "./icons.tsx";
 
-export function CopyField({ label, value, note, hideLabel }: { label: string; value: string; note?: string; hideLabel?: boolean }) {
+export function CopyField({ label, value, note }: { label: string; value: string; note?: string }) {
   const [result, setResult] = useState<"copied" | "failed" | null>(null);
   const timer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   const copied = result === "copied";
   return (
     <div className="field">
-      <span className={hideLabel ? "visually-hidden" : "label"}>{label}</span>
       <div className="copy">
         <input readOnly value={value} onFocus={(e) => e.currentTarget.select()} aria-label={label} />
         <button
