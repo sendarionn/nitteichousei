@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// ランディングページ（/）ではヘッダー・共通フッターを出さない
+// ランディングページ（/）ではヘッダー・共通フッターを出さない。作成画面では見出しと重なるためヘッダーを出さない
 export function SiteHeader() {
-  if (usePathname() === "/") return null;
+  const path = usePathname();
+  if (path === "/" || path === "/new") return null;
   return (
     <header className="site-header">
       <Link href="/new">新しいイベントを作成</Link>

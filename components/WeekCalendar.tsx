@@ -428,8 +428,8 @@ export function WeekCalendar(props: {
           {monthLabel}
         </span>
         {itemCountLabel && items.length > 0 && (
-          <span className="cal-count">
-            この期間の{itemCountLabel} {inView}件（全{items.length}件）
+          <span className="cal-count" aria-label={`この期間の${itemCountLabel} ${inView}件（全${items.length}件）`}>
+            {itemCountLabel} {inView}/{items.length}件
           </span>
         )}
       </div>

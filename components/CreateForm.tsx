@@ -6,6 +6,7 @@ import { formatDuration, formatRange, formatTime, overlaps } from "@/lib/time.ts
 import { DURATIONS, MAX_FUTURE_MS } from "@/lib/validate.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
+import { TrashIcon } from "./icons.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
 
 const DRAFT_KEY = "nc:draft";
@@ -138,7 +139,6 @@ export function CreateForm() {
 
       <div className="field">
         <span className="label">候補日時</span>
-        <p className="hint">カレンダーの開始時刻をクリックして追加、もう一度クリックで削除</p>
         <GoogleBar google={google} beforeLeave={saveDraft} />
         {tz && (
           <WeekCalendar
@@ -167,8 +167,13 @@ export function CreateForm() {
             {sorted.map((t) => (
               <li key={t}>
                 <span>{formatRange(new Date(t), new Date(t + ms), tz)}</span>
-                <button type="button" className="link" onClick={() => setStarts(starts.filter((s) => s !== t))}>
-                  削除
+                <button
+                  type="button"
+                  className="icon-button plain"
+                  aria-label={`${formatRange(new Date(t), new Date(t + ms), tz)} を削除`}
+                  onClick={() => setStarts(starts.filter((s) => s !== t))}
+                >
+                  <TrashIcon />
                 </button>
               </li>
             ))}
@@ -182,7 +187,7 @@ export function CreateForm() {
         </p>
       )}
       <button type="submit" className="primary" disabled={submitting}>
-        {submitting ? "作成中…" : "投票ページを作成"}
+        {submitting ? "作成中…" : "作成"}
       </button>
     </form>
   );

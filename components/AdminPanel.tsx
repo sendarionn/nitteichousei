@@ -107,9 +107,7 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
                 {formatRange(new Date(s.start), new Date(s.end), ev.timezone)}
                 {connected && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
               </span>
-              <span className="confirm-count">
-                参加 {t[s.id]}人
-              </span>
+              <span className="confirm-count">{t[s.id]}人</span>
             </label>
           ))}
         </fieldset>
@@ -120,7 +118,7 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
           </p>
         )}
         <button type="button" className="primary" onClick={confirm} disabled={submitting || !selected}>
-          {submitting ? "確定中…" : "この日時で確定"}
+          {submitting ? "確定中…" : "確定"}
         </button>
       </section>
     </>

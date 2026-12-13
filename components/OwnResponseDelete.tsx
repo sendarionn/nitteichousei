@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { TrashIcon } from "./icons.tsx";
 import { clearCreds, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
 
 // 日程確定後のページで、このブラウザ（または編集用URL）で回答した本人が自分の回答を削除する
@@ -50,12 +51,14 @@ export function OwnResponseDelete({ eventId }: { eventId: string }) {
 
   return (
     <div className="me">
-      <p>
-        <strong>{name}</strong> さんとして回答済み
-      </p>
-      <button type="button" className="link" onClick={remove} disabled={busy}>
-        自分の回答を削除
-      </button>
+      <div className="me-head">
+        <p>
+          <strong>{name}</strong> さんとして回答済み
+        </p>
+        <button type="button" className="icon-button plain" aria-label="自分の回答を削除" onClick={remove} disabled={busy}>
+          <TrashIcon />
+        </button>
+      </div>
       {error && (
         <p className="error" role="alert">
           {error}

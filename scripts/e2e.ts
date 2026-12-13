@@ -55,7 +55,7 @@ for (const t of ["日程調整ツール", "新しいイベントを作成", "無
 assert.match(landing.text, /<a[^>]+href="\/new"[^>]*>新しいイベントを作成<\/a>/);
 const newPage = await call("GET", "/new");
 assert.equal(newPage.status, 200);
-assert.ok(newPage.text.includes("投票ページを作成"));
+assert.ok(newPage.text.includes("イベント名"));
 
 const ev0 = (await call("GET", `/api/events/${id}`)).json;
 const [s1, s2, s3] = ev0.slots.map((s: any) => s.id);

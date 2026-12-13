@@ -8,6 +8,7 @@ import type { PublicEvent } from "@/lib/types.ts";
 import { AdminPanel } from "./AdminPanel.tsx";
 import { CalendarLinks } from "./CalendarLinks.tsx";
 import { CopyField } from "./CopyField.tsx";
+import { TrashIcon } from "./icons.tsx";
 import { ResultsTable } from "./ResultsTable.tsx";
 import { TzNote } from "./TzNote.tsx";
 
@@ -114,18 +115,18 @@ export function AdminView() {
   const slot = confirmedSlot(ev);
   return (
     <>
-      <p className="eyebrow">主催者用管理ページ</p>
+      <p className="eyebrow">管理ページ</p>
       <h1>{ev.title}</h1>
       <p className="meta">所要時間 {formatDuration(ev.durationMinutes)}</p>
       <TzNote tz={ev.timezone} />
 
-      {created && <p className="done">投票ページを作成しました</p>}
+      {created && <p className="done">作成しました</p>}
       <section>
-        <CopyField label="投票URL（参加者に共有）" value={`${origin}/e/${ev.id}`} />
+        <CopyField label="投票URL（共有用）" value={`${origin}/e/${ev.id}`} />
         <CopyField
-          label="管理URL（主催者のみ）"
+          label="管理URL（非公開）"
           value={`${origin}/admin#${token}`}
-          note="再表示できないため、ブックマークするか控えてください。知っている人は誰でも日程の確定やイベントの削除ができます"
+          note="再表示できないため控えてください。知っている人は誰でも確定・削除できます"
         />
       </section>
 
@@ -134,9 +135,6 @@ export function AdminView() {
           <section className="confirmed">
             <p className="label">開催日時（確定）</p>
             <p className="confirmed-when">{formatRangeLong(new Date(slot.start), new Date(slot.end), ev.timezone)}</p>
-            <p className="muted">
-              投票の受付を終了しました
-            </p>
           </section>
           <CalendarLinks links={calendarLinks(ev, origin)} />
           <section>
@@ -148,10 +146,9 @@ export function AdminView() {
         <AdminPanel ev={ev} token={token} onConfirmed={() => void load(token)} />
       )}
 
-      <section>
-        <h2>イベントの削除</h2>
-        <p className="hint">候補日時・参加者の名前と回答をすべて削除します。元に戻せません</p>
-        <button type="button" className="secondary" onClick={remove} disabled={deleting}>
+      <section className="danger-zone">
+        <button type="button" className="secondary icon-text" onClick={remove} disabled={deleting}>
+          <TrashIcon />
           {deleting ? "削除中…" : "イベントを削除"}
         </button>
       </section>

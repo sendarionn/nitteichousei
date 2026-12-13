@@ -143,6 +143,26 @@ button:disabled { cursor: not-allowed; }
 .copy { display: flex; gap: 8px; }
 .copy input { flex: 1; min-width: 0; font-size: 0.9rem; }
 
+/* アイコンのみのボタン（aria-label で名前を付ける）。タップ対象は44px四方 */
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+.icon-button.plain { background: none; border: 0; border-radius: var(--radius); color: var(--fg); }
+@media (hover: hover) {
+  .icon-button.plain:not(:disabled):hover { background: var(--subtle); }
+}
+.icon-button.plain:disabled { color: var(--muted); }
+.icon-text { display: inline-flex; align-items: center; gap: 8px; }
+.danger-zone { padding-top: 24px; border-top: 1px solid var(--line); }
+
 .tag {
   display: inline-block;
   font-size: 0.75rem;
@@ -396,6 +416,8 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .vote-status .error { margin: 0; }
 .me { margin: 0 0 24px; }
 .me p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.me-head { display: flex; align-items: center; gap: 8px; }
+.me-head p { margin: 0; flex: 1; min-width: 0; }
 .me details { margin-top: 12px; font-size: 0.9rem; }
 .me summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 
@@ -472,7 +494,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   .site-header { padding: 12px 16px; }
   main { padding: 4px 16px 64px; }
   .cal-count { flex-basis: 100%; margin-left: 0; }
-  .copy { flex-direction: column; }
   .results th, .results td { padding: 8px 6px; }
   .results .sticky { white-space: normal; min-width: 6.5rem; }
   .results .when-time { display: block; }

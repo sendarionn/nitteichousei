@@ -9,6 +9,7 @@ import { CopyField } from "./CopyField.tsx";
 import { clearCreds, editUrl, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
+import { TrashIcon } from "./icons.tsx";
 import { ResultsTable } from "./ResultsTable.tsx";
 import { ViewSwitch } from "./ViewSwitch.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
@@ -218,8 +219,8 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
   const status = (() => {
     if (save === "saving") return "保存中…";
     if (save === "error") return saveError ?? "保存できませんでした";
-    if (!creds) return selected.size > 0 ? `${selected.size}件選択中。名前を登録すると保存されます` : null;
-    if (answered && selected.size === 0) return "全候補に不参加で回答済み";
+    if (!creds) return selected.size > 0 ? `${selected.size}件選択中（未保存）` : null;
+    if (answered && selected.size === 0) return "全候補に不参加";
     if (save === "saved") return `保存しました（参加 ${selected.size}件）`;
     if (!answered) return "未回答";
     return `参加 ${selected.size}件`;
@@ -228,7 +229,6 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
   return (
     <section>
       <h2>参加できる日時を選択</h2>
-      <p className="hint">候補日時をクリックすると参加、もう一度クリックで取り消し</p>
       <ViewSwitch
         calendar={
           <>
@@ -295,7 +295,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
               名前
             </label>
             <input id="name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} autoComplete="name" />
-            <p className="hint">名前と回答は、投票URLを知っている人全員に表示されます</p>
+            <p className="hint">名前と回答は投票URLを知っている人全員に表示されます</p>
           </div>
           {formError && (
             <p className="error" role="alert">
@@ -304,7 +304,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
           )}
           <div className="actions">
             <button type="submit" className="primary" disabled={busyAction}>
-              {creds ? "変更を保存" : "登録して保存"}
+              {creds ? "保存" : "登録"}
             </button>
             {creds && (
               <button type="button" className="link" onClick={() => setProfileOpen(false)}>
@@ -315,9 +315,14 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
         </form>
       ) : (
         <div className="me">
-          <p>
-            <strong>{registeredName}</strong> さんとして回答中
-          </p>
+          <div className="me-head">
+            <p>
+              <strong>{registeredName}</strong> さんとして回答中
+            </p>
+            <button type="button" className="icon-button plain" aria-label="自分の回答を削除" onClick={removeOwn} disabled={busyAction}>
+              <TrashIcon />
+            </button>
+          </div>
           <div className="actions">
             <button type="button" className="link" onClick={() => setProfileOpen(true)}>
               名前を変更
@@ -325,13 +330,11 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
             <button type="button" className="link" onClick={startNew}>
               別の人として回答
             </button>
-            <button type="button" className="link" onClick={removeOwn} disabled={busyAction}>
-              自分の回答を削除
-            </button>
           </div>
           <details>
-            <summary>別の端末で編集する</summary>
+            <summary>別の端末で編集</summary>
             <CopyField
+              hideLabel
               label="回答の編集用URL"
               value={editUrl(ev.id, creds)}
               note="知っている人は誰でもこの回答を編集・削除できます。他の人に共有しないでください"

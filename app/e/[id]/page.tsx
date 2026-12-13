@@ -39,7 +39,6 @@ export default async function EventPage({ params }: Props) {
           <CalendarLinks links={calendarLinks(ev, await appOrigin())} />
           <section>
             <h2>投票結果</h2>
-            <p className="muted">投票は締め切られました</p>
             <ResultsTable ev={ev} />
             <OwnResponseDelete eventId={ev.id} />
           </section>
