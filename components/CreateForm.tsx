@@ -14,6 +14,14 @@ const DRAFT_KEY = "nc:draft";
 // 旧形式の下書きに含まれる description は読み捨てる
 type Draft = { title?: string; duration?: number; allDay?: boolean; starts?: string[] };
 
+const minDuration = DURATIONS[0];
+const maxDuration = DURATIONS[DURATIONS.length - 1];
+const durationMarks = DURATIONS.filter((minutes) => minutes % 60 === 0);
+
+function durationPosition(minutes: number) {
+  return `${((minutes - minDuration) / (maxDuration - minDuration)) * 100}%`;
+}
+
 export function CreateForm() {
   const router = useRouter();
   const [tz, setTz] = useState<string | null>(null);
@@ -59,7 +67,7 @@ export function CreateForm() {
 
   function toggle(start: Date) {
     const t = allDay ? zonedToUtc(civilOf(start, tz!), 0, 0, tz!).getTime() : start.getTime();
-    const hit = starts.find((s) => allDay ? civilKey(civilOf(new Date(s), tz!)) === civilKey(civilOf(new Date(t), tz!)) : t >= s && t < s + ms);
+    const hit = starts.find((s) => allDay ? civilKey(civilOf(new Date(s), tz!)) === civilKey(civilOf(new Date(t), tz!)) : t === s || (t > s && t < s + ms));
     if (hit !== undefined) {
       setStarts(starts.filter((s) => s !== hit));
       setMessage(null);
@@ -167,16 +175,18 @@ export function CreateForm() {
           id="duration"
           className="duration-slider"
           type="range"
-          min="15"
-          max="480"
+          min={minDuration}
+          max={maxDuration}
           step="15"
           value={duration}
           disabled={allDay}
-          style={{ "--duration-progress": `${((duration - 15) / 465) * 100}%` } as React.CSSProperties}
+          style={{ "--duration-progress": durationPosition(duration) } as React.CSSProperties}
           onChange={(e) => setDuration(Number(e.target.value))}
         />
         <div className="duration-scale" aria-hidden>
-          {Array.from({ length: 9 }, (_, h) => <span key={h}>{h}時間</span>)}
+          {durationMarks.map((minutes) => (
+            <span key={minutes} style={{ left: durationPosition(minutes) }}>{formatDuration(minutes)}</span>
+          ))}
         </div>
         <div className="all-day-row">
           <span>終日</span>

@@ -120,6 +120,22 @@ assert.deepEqual(own2.json.available.sort(), [s1, s3].sort());
 // 5. 管理API: 不正トークンは404、正しいトークンで集計取得
 const adminH = (t: string) => ({ "x-admin-token": t });
 
+// 0分の点の予定を作成し、投票・確定後も時刻を引き延ばさない
+const point = await call("POST", "/api/events", {
+  title: "E2E 点", durationMinutes: 0, timezone: "Asia/Tokyo", starts: [day(5, 15)],
+});
+assert.equal(point.status, 201, point.text);
+const pointPath = `/api/events/${point.json.id}`;
+const pointSlot = (await call("GET", pointPath)).json.slots[0];
+assert.equal(pointSlot.start, pointSlot.end);
+assert.equal((await reg2(point.json.id, { name: "参加者", available: [pointSlot.id] })).status, 201);
+assert.equal((await call("POST", "/api/admin/confirm", { slotId: pointSlot.id }, adminH(point.json.adminToken))).status, 200);
+const pointIcs = await call("GET", `${pointPath}/ics`);
+assert.equal(pointIcs.status, 200);
+assert.match(pointIcs.text, /DTSTART:/);
+assert.doesNotMatch(pointIcs.text, /DTEND/);
+await call("DELETE", "/api/admin", undefined, adminH(point.json.adminToken));
+
 // 終日イベントも日単位の候補で投票・確定し、ICSに日付として出力する
 const allDaySlot = allDayEvent.slots[0].id;
 const allDayResponse = await call("POST", `/api/events/${allDayCreated.json.id}/responses`, {

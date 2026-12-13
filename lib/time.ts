@@ -103,6 +103,7 @@ export function formatRange(start: Date, end: Date, tz: string): string {
   const e = zonedParts(end, tz);
   const sameDay = s.y === e.y && s.m === e.m && s.d === e.d;
   const head = `${s.m}/${s.d}(${WEEKDAYS[s.weekday]}) ${pad(s.h)}:${pad(s.mi)}`;
+  if (start.getTime() === end.getTime()) return head;
   const tail = sameDay
     ? `${pad(e.h)}:${pad(e.mi)}`
     : `${e.m}/${e.d}(${WEEKDAYS[e.weekday]}) ${pad(e.h)}:${pad(e.mi)}`;
@@ -133,5 +134,6 @@ export function formatDuration(min: number): string {
 }
 
 export function overlaps(aStart: number, aEnd: number, bStart: number, bEnd: number): boolean {
-  return aStart < bEnd && bStart < aEnd;
+  // 0分の候補は点として扱い、区間の開始を含み終了を含まない。
+  return aStart === bStart || (aStart < bEnd && bStart < aEnd);
 }

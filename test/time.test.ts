@@ -22,3 +22,8 @@ test("formatRange", () => {
   assert.equal(formatRange(s, e, "Asia/Tokyo"), "12/15(火) 10:00–11:30");
   assert.equal(formatRangeLong(s, e, "Asia/Tokyo"), "2026年12月15日(火) 10:00–11:30");
 });
+
+test("点の予定は開始時刻だけを表示する", () => {
+  const at = new Date("2026-12-15T01:00:00Z");
+  assert.equal(formatRange(at, at, "Asia/Tokyo"), "12/15(火) 10:00");
+});

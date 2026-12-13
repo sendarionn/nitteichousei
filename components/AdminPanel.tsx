@@ -38,7 +38,8 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
     // 確定直前に最新の空き状況を取得する
     let conflict = false;
     if (connected) {
-      const latest = await google.fetchBusy(new Date(slot.start), new Date(slot.end));
+      const { min, max } = candidateRange([slot])!;
+      const latest = await google.fetchBusy(min, max);
       conflict = latest ? isBusy(slot, latest) : false;
       if (conflict) setWarning(`${when} にGoogleカレンダーの予定があります`);
     }

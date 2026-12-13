@@ -108,3 +108,12 @@ test("ヒートマップ: 共通の尺度で0〜4、0人は0", () => {
   assert.equal(heatLevel(1, 0), 0);
   assert.equal(heatLevel(3, 10) < heatLevel(6, 10), true);
 });
+
+test("0分は各30分枠の開始に置き、範囲の左端だけを含む", () => {
+  const range = { fromDay: mon, toDay: mon, fromMin: 0, toMin: 60 };
+  const windows = rangeWindows(range, TZ);
+  const [[start, end]] = windows;
+  assert.deepEqual(startsInRange(range, 0, TZ), [start, start + 30 * 60000]);
+  assert.ok(intersectsRange(start, start, windows));
+  assert.ok(!intersectsRange(end, end, windows));
+});

@@ -7,6 +7,7 @@ import {
   civilOf,
   formatDay,
   formatTime,
+  overlaps,
   zonedToUtc,
   type CivilDate,
 } from "@/lib/time.ts";
@@ -641,7 +642,7 @@ export function WeekCalendar(props: {
     [busy],
   );
 
-  const inView = items.filter((it) => it.start < rangeMax && it.end > rangeMin).length;
+  const inView = items.filter((it) => overlaps(it.start.getTime(), it.end.getTime(), rangeMin.getTime(), rangeMax.getTime())).length;
   // 年月表示から開く日付選択。年の選択肢は今年の翌年と、候補の最も遅い年まで
   const [pickerOpen, setPickerOpen] = useState(false);
   pickerOpenRef.current = pickerOpen;
@@ -734,7 +735,7 @@ export function WeekCalendar(props: {
                 const ds = zonedToUtc(d, 0, 0, tz).getTime();
                 const de = zonedToUtc(addDays(d, 1), 0, 0, tz).getTime();
                 dayItems = items
-                  .filter((it) => it.start.getTime() < de && it.end.getTime() > ds)
+                  .filter((it) => overlaps(it.start.getTime(), it.end.getTime(), ds, de))
                   .map(({ onClick, ...rest }) => ({ ...rest, clickable: Boolean(onClick) }));
                 dayBusy = busyMs.filter(([s, e]) => s < de && e > ds);
               }

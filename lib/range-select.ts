@@ -1,5 +1,5 @@
 // カレンダーの範囲選択（ドラッグ）とヒートマップの計算。画面に依存しない純粋な関数のみ
-import { addDays, civilKey, zonedToUtc, type CivilDate } from "./time.ts";
+import { addDays, civilKey, overlaps, zonedToUtc, type CivilDate } from "./time.ts";
 
 export const STEP_MIN = 30; // カレンダーの時刻刻み（分）
 
@@ -36,9 +36,11 @@ export function rangeWindows(r: DayRange, tz: string): [number, number][] {
 
 // 範囲の開始時刻から所要時間ごとに隙間なく並べた開始時刻。所要時間に満たない末尾は切り捨てる
 export function startsInRange(r: DayRange, durationMin: number, tz: string): number[] {
+  // 点の予定はカレンダーの各枠の開始時刻に置く。
+  const step = durationMin === 0 ? STEP_MIN : durationMin;
   const out: number[] = [];
   for (const d of rangeDays(r)) {
-    for (let m = r.fromMin; m + durationMin <= r.toMin; m += durationMin) out.push(at(d, m, tz));
+    for (let m = r.fromMin; m + step <= r.toMin; m += step) out.push(at(d, m, tz));
   }
   return out;
 }
@@ -49,7 +51,7 @@ export function allDayStartsInRange(r: DayRange, tz: string): number[] {
 
 // 範囲と重なる区間（候補）かどうか
 export function intersectsRange(start: number, end: number, windows: [number, number][]): boolean {
-  return windows.some(([s, e]) => start < e && end > s);
+  return windows.some(([s, e]) => overlaps(start, end, s, e));
 }
 
 // 一括追加の計画。既存の候補と同一・重なる枠、過去、上限より先、件数の上限を超える分は追加しない

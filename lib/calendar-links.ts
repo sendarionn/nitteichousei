@@ -113,7 +113,8 @@ export function buildIcs(ev: CalendarEvent, now = new Date()): string {
     `UID:${ev.uid}`,
     `DTSTAMP:${utcBasic(now)}`,
     start,
-    end,
+    // DATE-TIME の DTEND 省略は開始と同時に終了する予定（RFC 5545）。
+    ...(ev.start.getTime() === ev.end.getTime() ? [] : [end]),
     `SUMMARY:${escapeText(ev.title)}`,
     `DESCRIPTION:${escapeText(details(ev))}`,
     `URL:${ev.url}`,
