@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { addDays, civilKey, civilOf, formatDuration, formatEventRange, formatTime, overlaps, zonedToUtc } from "@/lib/time.ts";
-import { DURATIONS, MAX_FUTURE_MS, MAX_SLOTS } from "@/lib/validate.ts";
+import { DURATION_STEP, DURATIONS, MAX_FUTURE_MS, MAX_SLOTS } from "@/lib/validate.ts";
 import { allDayStartsInRange, intersectsRange, planAdd, rangeWindows, startsInRange } from "@/lib/range-select.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
@@ -190,7 +190,7 @@ export function CreateForm() {
           type="range"
           min={minDuration}
           max={maxDuration}
-          step="15"
+          step={DURATION_STEP}
           value={duration}
           disabled={allDay}
           style={{ "--duration-progress": durationPosition(duration) } as React.CSSProperties}

@@ -33,9 +33,16 @@ test("終日イベントはタイムゾーンの日付境界へ正規化する",
   }, new Date("2026-03-01T00:00:00Z"));
   assert.equal(r.allDay, true);
   assert.deepEqual(r.starts.map((d) => d.toISOString()), ["2026-03-08T05:00:00.000Z"]);
-  assert.equal(parseNewEvent({ title: "通常", durationMinutes: 75, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] }, now).durationMinutes, 75);
-  assert.equal(parseNewEvent({ title: "通常", durationMinutes: 480, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] }, now).durationMinutes, 480);
-  assert.throws(() => parseNewEvent({ title: "通常", durationMinutes: 495, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] }, now), InputError);
+});
+
+test("所要時間は0分から8時間まで30分刻み", () => {
+  const base = { title: "通常", timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] };
+  for (let durationMinutes = 0; durationMinutes <= 480; durationMinutes += 30) {
+    assert.equal(parseNewEvent({ ...base, durationMinutes }, now).durationMinutes, durationMinutes);
+  }
+  for (const durationMinutes of [-30, 15, 45, 75, 465, 495, 510]) {
+    assert.throws(() => parseNewEvent({ ...base, durationMinutes }, now), InputError);
+  }
 });
 
 test("イベント名は必須。未指定・空欄・空白のみ・101文字以上はエラー", () => {

@@ -2,7 +2,8 @@ import { civilOf, isValidTimeZone, zonedToUtc } from "./time.ts";
 
 export class InputError extends Error {}
 
-export const DURATIONS = Array.from({ length: 33 }, (_, i) => i * 15);
+export const DURATION_STEP = 30;
+export const DURATIONS = Array.from({ length: 480 / DURATION_STEP + 1 }, (_, i) => i * DURATION_STEP);
 export const MAX_SLOTS = 100;
 // 候補日時は作成時から1年先まで（保存期間の起点が遠い将来になり、データが長く残ることを防ぐ）
 export const MAX_FUTURE_MS = 365 * 24 * 3600_000;
