@@ -26,3 +26,19 @@ export function SiteFooter() {
     </footer>
   );
 }
+
+// fill-mode: both で終了後も同じアニメーションを再利用する。
+export function PopLogo(props: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      {...props}
+      className="pop-logo"
+      onClick={(event) => {
+        for (const animation of event.currentTarget.getAnimations()) {
+          animation.currentTime = 0;
+          animation.play();
+        }
+      }}
+    />
+  );
+}

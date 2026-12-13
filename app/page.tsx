@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { PopLogo } from "@/components/SiteChrome.tsx";
 import { CreateForm } from "@/components/CreateForm.tsx";
 
 export const metadata: Metadata = { title: "日程調整ツール" };
@@ -20,10 +21,10 @@ const iconProps = {
 
 function CalendarAddIcon() {
   return (
-    <svg {...iconProps}>
+    <PopLogo {...iconProps}>
       <rect x="3" y="5" width="18" height="16" rx="2" />
       <path d="M3 10h18M8 3v4M16 3v4M12 13v5M9.5 15.5h5" />
-    </svg>
+    </PopLogo>
   );
 }
 

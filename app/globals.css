@@ -48,6 +48,115 @@
   }
 }
 
+:root[data-theme="lavender"] {
+  --page: light-dark(#F1EFFA, #292335);
+  --tint: light-dark(#E7DFFF, #55436E);
+  --mid: light-dark(#CEC0F1, #735C97);
+  --accent: light-dark(#6944A8, #D0BBFF);
+}
+:root[data-theme="soda"] {
+  --page: light-dark(#EFF7FC, #192B38);
+  --tint: light-dark(#D5EDFA, #31546B);
+  --mid: light-dark(#ADD7EB, #3E6F89);
+  --accent: light-dark(#256D97, #92D5F6);
+}
+:root[data-theme="peach"] {
+  --page: light-dark(#FFF2ED, #302321);
+  --tint: light-dark(#FFDED1, #623E36);
+  --mid: light-dark(#F5BBA8, #895448);
+  --accent: light-dark(#A94939, #FFC0A9);
+}
+:root[data-theme="mint"] {
+  --page: light-dark(#EDF8F2, #1D3028);
+  --tint: light-dark(#D4EFDF, #385B49);
+  --mid: light-dark(#A6D9BF, #497B63);
+  --accent: light-dark(#286F50, #A2DFBC);
+}
+:root[data-theme="lemon"] {
+  --page: light-dark(#FFF9E5, #302B1C);
+  --tint: light-dark(#F9EDB1, #62532B);
+  --mid: light-dark(#E8D478, #887540);
+  --accent: light-dark(#816019, #F5D77B);
+}
+:root[data-theme="berry"] {
+  --page: light-dark(#FDF0F6, #352330);
+  --tint: light-dark(#F6DCE9, #643E55);
+  --mid: light-dark(#E4ADC9, #88536E);
+  --accent: light-dark(#9A3D72, #F3ACD4);
+}
+:root[data-theme="apricot"] {
+  --page: light-dark(#FFF4E8, #30271F);
+  --tint: light-dark(#FCE2C7, #684C33);
+  --mid: light-dark(#EFC18F, #89633E);
+  --accent: light-dark(#99571D, #FFC18B);
+}
+:root[data-theme="periwinkle"] {
+  --page: light-dark(#EFF1FF, #252A40);
+  --tint: light-dark(#DCE3FF, #414D77);
+  --mid: light-dark(#B8C4F3, #586A9A);
+  --accent: light-dark(#4C5CA8, #B8C8FF);
+}
+
+:root[data-theme]:not(:has(.stats)) {
+  --bg: color-mix(in srgb, var(--page) 30%, light-dark(white, black));
+  --fg: color-mix(in srgb, var(--accent) 32%, light-dark(black, white));
+  --on-fg: light-dark(white, #101014);
+  --muted: color-mix(in srgb, var(--fg) 84%, var(--page));
+  --soft: var(--fg);
+  --line: color-mix(in srgb, var(--mid) 70%, var(--page));
+  --line-strong: color-mix(in srgb, var(--accent) 85%, var(--fg));
+  --subtle: var(--tint);
+  --past: color-mix(in srgb, var(--page) 86%, var(--fg));
+  --busy-a: var(--mid);
+  --busy-b: var(--page);
+  --busy-label: color-mix(in srgb, var(--bg) 92%, transparent);
+  --heat-1-bg: color-mix(in srgb, var(--tint) 50%, var(--bg));
+  --heat-2-bg: var(--tint);
+  --heat-3-bg: var(--mid);
+  --heat-4-bg: var(--accent);
+  --heat-1-fg: var(--fg);
+  --heat-2-fg: var(--fg);
+  --heat-3-fg: light-dark(var(--fg), white);
+  --heat-4-fg: var(--on-fg);
+
+  body { background: var(--page); }
+  .primary:enabled, a.primary, .cal-selected:not(.cal-heat), .view-switch button.on {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .cal-scroll { background: var(--bg); }
+  .pop-logo { color: var(--accent); }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :is(button:enabled, .home-link, a.primary):not(.cal-cell, .cal-item) {
+      transition: scale 140ms ease-out;
+      &:active { scale: .97; }
+      &.primary { transition: scale 180ms cubic-bezier(.2, .8, .35, 1.5); }
+    }
+    .cal-item, button.cal-cell {
+      transition: background-color 130ms, color 130ms, border-color 130ms, scale 120ms;
+    }
+    @starting-style {
+      .cal-selected:not(.cal-heat) { background: var(--tint); }
+    }
+    .cal:not(.cal-dragging) button.cal-item:active { scale: .98; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .all-day-switch span { transition: none; }
+  }
+}
+
+.pop-logo { transform: rotate(-7deg); cursor: pointer; pointer-events: all; }
+@media (prefers-reduced-motion: no-preference) {
+  .pop-logo { animation: peek 460ms ease-out both; }
+}
+@keyframes peek {
+  0%, 100% { transform: rotate(-7deg); }
+  30% { transform: translateY(-5px) rotate(6deg); }
+  60% { transform: translateY(-1px) rotate(-11deg); }
+  80% { transform: translateY(-2px) rotate(-4deg); }
+}
+
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
@@ -387,9 +496,9 @@ button:disabled { cursor: not-allowed; }
   button.cal-cell:not(.cal-past):hover { background: var(--subtle); }
 }
 button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
-/* 選択不可（過去）はグレー */
+/* 選択不可（過去） */
 .cal-cell.cal-past { background: var(--past); cursor: not-allowed; }
-/* Googleカレンダーの予定あり: グレーの斜線と文言。候補選択を妨げない */
+/* Googleカレンダーの予定あり: 斜線と文言。候補選択を妨げない */
 .cal-busy {
   position: absolute;
   left: 0;
@@ -460,7 +569,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-preview-change { outline: 2px dashed var(--fg); outline-offset: -4px; }
 .cal-preview-remove { opacity: 0.45; text-decoration: line-through; }
 .cal-range { position: absolute; left: 0; right: 0; z-index: 3; pointer-events: none; border: 2px dashed var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent); }
-/* 未選択の候補: 背景色にグレーの枠線 */
+/* 未選択の候補: 背景色に通常の枠線 */
 .cal-candidate { background: var(--bg); color: var(--soft); border: 1px solid var(--line-strong); }
 @media (hover: hover) {
   button.cal-candidate:hover { border-color: var(--fg); color: var(--fg); }
