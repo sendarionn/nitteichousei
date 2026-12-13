@@ -4,10 +4,15 @@ import assert from "node:assert/strict";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
 
+// 1回の実行で各操作の回数制限（IPごと）に達しないよう、リクエストごとに別の送信元として扱う
+// 回数制限そのものは別途確認する。本番のサーバーには実行しない
+let ipSeq = 0;
+const nextIp = () => `198.18.${Math.floor(++ipSeq / 250) % 250}.${ipSeq % 250}`;
+
 async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
   const r = await fetch(BASE + path, {
     method,
-    headers: { "Content-Type": "application/json", ...headers },
+    headers: { "Content-Type": "application/json", "X-Real-IP": nextIp(), ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
     redirect: "manual",
   });
@@ -45,6 +50,7 @@ assert.equal(JSON.stringify(ev0).includes("admin"), false, "公開APIに管理�
 
 // 2. 参加者4人が登録・投票（佐藤は選択してから登録、高橋は名前のみで未回答、田中は全候補不参加）
 const reg = (body: unknown) => call("POST", `/api/events/${id}/responses`, body);
+const reg2 = (eventId: string, body: unknown) => call("POST", `/api/events/${eventId}/responses`, body);
 const a = await reg({ name: "佐藤", email: "sato@example.com", available: [s1, s3] });
 const b = await reg({ name: "鈴木", email: "" });
 const c = await reg({ name: "高橋", email: "takahashi@example.com" });
@@ -138,3 +144,117 @@ assert.equal((await call("GET", `/api/events/${id}`)).status, 404);
 assert.equal((await call("GET", "/api/admin", undefined, adminH(adminToken))).status, 404);
 
 console.log(`OK イベント ${id} の作成から削除まで完了`);
+
+// 12. セキュリティ: 不正な入力・権限・CSRF・応答内容
+const raw = (path: string, init: RequestInit) =>
+  fetch(BASE + path, { redirect: "manual", ...init, headers: { "X-Real-IP": nextIp(), ...(init.headers as Record<string, string>) } });
+const ev2 = (await call("POST", "/api/events", { durationMinutes: 30, timezone: "Asia/Tokyo", starts: [day(5, 1), day(5, 2)] })).json;
+const ev3 = (await call("POST", "/api/events", { durationMinutes: 30, timezone: "Asia/Tokyo", starts: [day(6, 1)] })).json;
+const e2 = (await call("GET", `/api/events/${ev2.id}`)).json;
+const e3 = (await call("GET", `/api/events/${ev3.id}`)).json;
+
+// 不正なJSON・型・Content-Type・日時
+const evil = { durationMinutes: 60, timezone: "Asia/Tokyo", starts: [day(3, 1)] };
+assert.equal((await raw("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{bad" })).status, 400);
+assert.equal((await call("POST", "/api/events", [evil])).status, 400);
+assert.equal((await call("POST", "/api/events", { ...evil, durationMinutes: "60" })).status, 400);
+assert.equal((await call("POST", "/api/events", { ...evil, starts: ["2026"] })).status, 400);
+assert.equal((await call("POST", "/api/events", { ...evil, starts: [new Date(Date.now() + 400 * 86400_000).toISOString()] })).status, 400);
+assert.equal((await raw("/api/events", { method: "POST", headers: { "Content-Type": "text/plain" }, body: JSON.stringify(evil) })).status, 415);
+assert.equal((await raw("/api/events", { method: "POST", body: new URLSearchParams({ a: "1" }) })).status, 415);
+// Content-Length なし（chunked）でも32KBを超えた時点で拒否
+const stream = new ReadableStream({
+  start(c) {
+    for (let i = 0; i < 64; i++) c.enqueue(new TextEncoder().encode("a".repeat(1024)));
+    c.close();
+  },
+});
+assert.equal((await raw("/api/events", { method: "POST", headers: { "Content-Type": "application/json" }, body: stream, duplex: "half" } as RequestInit)).status, 413);
+
+// CSRF: クロスサイトからの状態変更は 403（ブラウザが付ける Origin / Sec-Fetch-Site で判定）
+assert.equal((await call("POST", "/api/events", evil, { Origin: "https://evil.example" })).status, 403);
+assert.equal((await call("POST", "/api/google/disconnect", {}, { "Sec-Fetch-Site": "cross-site" })).status, 403);
+assert.equal((await call("DELETE", "/api/admin", undefined, { ...adminH(ev2.adminToken), Origin: "https://evil.example" })).status, 403);
+assert.equal((await call("GET", `/api/events/${ev2.id}`)).status, 200);
+
+// 別イベントの権限では操作できない
+const p2 = (await reg2(ev2.id, { name: "A2", available: [e2.slots[0].id] })).json;
+const p3 = (await reg2(ev3.id, { name: "A3" })).json;
+assert.equal((await call("GET", `/api/events/${ev3.id}/responses/${p2.participantId}`, undefined, { "x-edit-token": p2.editToken })).status, 404);
+assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [] }, { "x-edit-token": p3.editToken })).status, 403);
+assert.equal((await call("DELETE", `/api/events/${ev2.id}/responses/${p2.participantId}`, undefined, { "x-edit-token": p3.editToken })).status, 403);
+assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [e3.slots[0].id] }, { "x-edit-token": p2.editToken })).status, 400);
+assert.equal((await call("POST", "/api/admin/confirm", { slotId: e2.slots[0].id }, adminH(ev3.adminToken))).status, 404);
+assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [] }, { "x-admin-token": ev2.adminToken })).status, 403);
+assert.equal((await call("GET", `/api/events/${ev2.id}/responses/${p2.participantId}`)).status, 403);
+// 形式外のID・トークン
+assert.equal((await call("GET", `/api/events/${encodeURIComponent("x' or '1'='1")}`)).status, 404);
+assert.equal((await call("GET", `/api/events/${ev2.id}/responses/${encodeURIComponent("1 or 1=1")}`, undefined, { "x-edit-token": p2.editToken })).status, 404);
+assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [] }, { "x-edit-token": "' or 1=1--" })).status, 403);
+assert.equal((await call("GET", "/api/admin", undefined, adminH("' or 1=1--"))).status, 404);
+
+// SQLインジェクション・XSS: 文字列はそのまま保存され、HTMLではエスケープされる
+const inj = "x'); drop table events;--<script>alert(1)</script>";
+const pi = await reg2(ev2.id, { name: inj.slice(0, 50) });
+assert.equal(pi.status, 201);
+const e2b = (await call("GET", `/api/events/${ev2.id}`)).json;
+assert.ok(e2b.participants.some((p: any) => p.name === inj.slice(0, 50)));
+const html = await call("GET", `/e/${ev2.id}`);
+assert.equal(html.text.includes("<script>alert(1)"), false);
+
+// 公開API・管理APIにトークンやハッシュを含めない
+for (const r of [await call("GET", `/api/events/${ev2.id}`), await call("GET", "/api/admin", undefined, adminH(ev2.adminToken))]) {
+  assert.equal(/token|hash/i.test(r.text), false, r.text.slice(0, 200));
+  assert.equal(r.text.includes(ev2.adminToken), false);
+  assert.equal(r.text.includes(p2.editToken), false);
+}
+
+// ページのセキュリティヘッダー（CSP は nonce 付きで、ページ内の script はすべて nonce を持つ）
+const top = await raw("/", {});
+const policy = top.headers.get("content-security-policy") ?? "";
+const nonce = policy.match(/'nonce-([^']+)'/)?.[1];
+assert.ok(nonce, "CSP に nonce がある");
+assert.match(policy, /frame-ancestors 'none'/);
+assert.match(policy, /object-src 'none'/);
+const topHtml = await top.text();
+const scripts = topHtml.match(/<script\b[^>]*>/g) ?? [];
+assert.ok(scripts.length > 0);
+for (const tag of scripts) assert.ok(tag.includes(`nonce="${nonce}"`), tag);
+assert.notEqual((await raw("/", {})).headers.get("content-security-policy"), policy, "nonce はリクエストごとに変わる");
+assert.equal(top.headers.get("x-frame-options"), "DENY");
+assert.equal(top.headers.get("x-content-type-options"), "nosniff");
+const ep = await raw(`/e/${ev2.id}`, {});
+assert.match(ep.headers.get("cache-control") ?? "", /no-store/);
+assert.match(ep.headers.get("x-robots-tag") ?? "", /noindex/);
+assert.equal((await raw("/admin", {})).headers.get("referrer-policy"), "no-referrer");
+
+// Google: 未連携の取得は401、OAuthの戻りで state がなければ拒否
+assert.equal((await call("POST", "/api/google/freebusy", { timeMin: day(0, 0), timeMax: day(1, 0) })).status, 401);
+const cb = await raw("/api/google/callback?code=x&state=y", {});
+assert.equal(cb.status, 303);
+assert.match(cb.headers.get("location") ?? "", /google=denied/);
+if (gs.json.configured) {
+  const auth = await raw(`/api/google/auth?returnTo=${encodeURIComponent("//evil.example")}`, {});
+  const loc = new URL(auth.headers.get("location") ?? "");
+  assert.equal(loc.hostname, "accounts.google.com");
+  assert.equal(loc.searchParams.get("scope"), "https://www.googleapis.com/auth/calendar.freebusy");
+  assert.equal(loc.searchParams.get("code_challenge_method"), "S256");
+  assert.match(loc.searchParams.get("code_challenge") ?? "", /^[A-Za-z0-9_-]{43}$/);
+  assert.equal(loc.searchParams.get("access_type"), "online");
+  const sc = auth.headers.get("set-cookie") ?? "";
+  assert.match(sc, /Path=\/api\/google\/callback/);
+  assert.match(sc, /HttpOnly/i);
+  assert.match(sc, /SameSite=lax/i);
+  // 戻り先は外部にならない
+  const saved = decodeURIComponent(sc.match(/g_state=([^;]+)/)?.[1] ?? "");
+  assert.equal(JSON.parse(saved).returnTo, "/");
+  // state 不一致は拒否し、state Cookie を消す
+  const cb2 = await raw(`/api/google/callback?code=x&state=wrong`, { headers: { cookie: `g_state=${encodeURIComponent(saved)}` } });
+  assert.match(cb2.headers.get("location") ?? "", /google=denied/);
+  assert.match(cb2.headers.get("set-cookie") ?? "", /g_state=;.*Max-Age=0/i);
+  console.log("google oauth 開始・state 検証 OK");
+}
+
+await call("DELETE", "/api/admin", undefined, adminH(ev2.adminToken));
+await call("DELETE", "/api/admin", undefined, adminH(ev3.adminToken));
+console.log("OK セキュリティ検証");

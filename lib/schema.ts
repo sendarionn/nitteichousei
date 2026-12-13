@@ -14,6 +14,7 @@ create table if not exists events (
   confirmed_at timestamptz,
   created_at timestamptz not null default now()
 );
+create index if not exists events_created_idx on events (created_at);
 create table if not exists slots (
   id text primary key,
   event_id text not null references events(id) on delete cascade,

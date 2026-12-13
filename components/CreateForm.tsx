@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatDuration, formatRange, formatTime, overlaps } from "@/lib/time.ts";
-import { DEFAULT_TITLE, DURATIONS } from "@/lib/validate.ts";
+import { DEFAULT_TITLE, DURATIONS, MAX_FUTURE_MS } from "@/lib/validate.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
@@ -54,6 +54,10 @@ export function CreateForm() {
     if (hit !== undefined) {
       setStarts(starts.filter((s) => s !== hit));
       setMessage(null);
+      return;
+    }
+    if (t > Date.now() + MAX_FUTURE_MS) {
+      setMessage("候補日時は1年先まで選択できます");
       return;
     }
     if (starts.some((s) => overlaps(t, t + ms, s, s + ms))) {

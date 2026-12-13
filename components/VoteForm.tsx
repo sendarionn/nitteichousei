@@ -295,6 +295,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
               名前
             </label>
             <input id="name" value={name} maxLength={50} onChange={(e) => setName(e.target.value)} autoComplete="name" />
+            <p className="hint">名前と回答は、投票URLを知っている人全員に表示されます</p>
           </div>
           {formError && (
             <p className="error" role="alert">
@@ -330,7 +331,11 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
           </div>
           <details>
             <summary>別の端末で編集する</summary>
-            <CopyField label="回答の編集用URL" value={editUrl(ev.id, creds)} />
+            <CopyField
+              label="回答の編集用URL"
+              value={editUrl(ev.id, creds)}
+              note="知っている人は誰でもこの回答を編集・削除できます。他の人に共有しないでください"
+            />
           </details>
           {formError && (
             <p className="error" role="alert">

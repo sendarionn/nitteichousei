@@ -1,10 +1,11 @@
 import "server-only";
-import { db, type Query } from "./db.ts";
+import { db as connect, type Query } from "./db.ts";
+import { RateLimitError } from "./rate-limit.ts";
 import { RETENTION_DAYS } from "./retention.ts";
 import { PURGE_SQL } from "./schema.ts";
 import { hashToken, newEventId, newRowId, newSecretToken, tokenMatches } from "./tokens.ts";
 import { toParticipant, type PublicEvent, type StoredAnswer } from "./types.ts";
-import type { NewEventInput, ParticipantInput } from "./validate.ts";
+import { EVENT_ID_RE, ROW_ID_RE, TOKEN_RE, type NewEventInput, type ParticipantInput } from "./validate.ts";
 
 export class NotFoundError extends Error {}
 export class ConflictError extends Error {}
@@ -23,17 +24,20 @@ type EventRow = {
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
 
 // 保存期間: 最終候補日（確定後は開催日）の終了から90日で、候補・参加者・回答ごと削除する
-// 定期実行は使わず、イベントの作成・表示のついでに、プロセスごと最大10分に1回まとめて削除する
+// 外部の定期実行は使わず、次の時点でまとめて削除する（プロセスごと最大10分に1回）
+// - 起動・休止からの復帰後の最初のDBアクセス
+// - その後のDBアクセスのついで
+// - 起動中は6時間ごと
+// 休止中は削除されないが、復帰時（最初のリクエスト）に削除してから応答する
 const PURGE_INTERVAL_MS = 10 * 60_000;
-const g = globalThis as unknown as { __lastPurge?: number };
-
-
+const PURGE_TIMER_MS = 6 * 3600_000;
+const g = globalThis as unknown as { __lastPurge?: number; __purgeTimer?: ReturnType<typeof setInterval>; __firstPurge?: Promise<unknown> };
 
 export async function purgeExpired(force = false): Promise<number> {
   const now = Date.now();
   if (!force && g.__lastPurge && now - g.__lastPurge < PURGE_INTERVAL_MS) return 0;
   g.__lastPurge = now;
-  const rows = await (await db()).query(`${PURGE_SQL} returning e.id`, [RETENTION_DAYS]);
+  const rows = await (await connect()).query(`${PURGE_SQL} returning e.id`, [RETENTION_DAYS]);
   return rows.length;
 }
 
@@ -41,12 +45,39 @@ function purgeInBackground() {
   purgeExpired().catch(() => (g.__lastPurge = undefined));
 }
 
-export async function createEvent(input: NewEventInput): Promise<{ id: string; adminToken: string }> {
+// イベント関連のDB処理の入口。期限切れのデータを返さないよう、起動後の最初の1回は削除を待ってから処理する
+async function db() {
+  if (!g.__firstPurge) {
+    g.__firstPurge = purgeExpired(true).catch(() => {
+      g.__lastPurge = undefined;
+      g.__firstPurge = undefined;
+    });
+    g.__purgeTimer ??= setInterval(purgeInBackground, PURGE_TIMER_MS);
+    g.__purgeTimer.unref?.();
+  }
+  await g.__firstPurge;
   purgeInBackground();
+  return connect();
+}
+
+// DBに残る件数による上限。再起動・休止でメモリ上の回数制限が消えても有効
+export const MAX_EVENTS_PER_HOUR = 200;
+export const MAX_EVENTS_PER_DAY = 1000;
+export const MAX_EVENTS_TOTAL = 20_000;
+export const MAX_REGISTRATIONS_PER_10MIN = 100;
+
+export async function createEvent(input: NewEventInput): Promise<{ id: string; adminToken: string }> {
   const id = newEventId();
   const adminToken = newSecretToken();
   const d = await db();
   await d.tx(async (q) => {
+    const [c] = await q<{ h: number; d: number; total: number }>(
+      `select count(*) filter (where created_at > now() - interval '1 hour')::int as h,
+              count(*) filter (where created_at > now() - interval '1 day')::int as d,
+              count(*)::int as total
+       from events`,
+    );
+    if (c.h >= MAX_EVENTS_PER_HOUR || c.d >= MAX_EVENTS_PER_DAY || c.total >= MAX_EVENTS_TOTAL) throw new RateLimitError(3600);
     await q(
       `insert into events (id, admin_token_hash, title, description, duration_minutes, timezone)
        values ($1, $2, $3, $4, $5, $6)`,
@@ -101,15 +132,14 @@ async function loadEvent(q: Query, row: EventRow): Promise<PublicEvent> {
 const EVENT_COLS = `id, title, description, duration_minutes, timezone, status, confirmed_slot_id`;
 
 export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
-  if (!/^[0-9A-Za-z]{12}$/.test(id)) return null;
-  purgeInBackground();
+  if (!EVENT_ID_RE.test(id)) return null;
   const d = await db();
   const [row] = await d.query<EventRow>(`select ${EVENT_COLS} from events where id = $1`, [id]);
   return row ? loadEvent(d.query, row) : null;
 }
 
 export async function getEventByAdminToken(token: string): Promise<PublicEvent | null> {
-  if (!/^[0-9A-Za-z]{32}$/.test(token)) return null;
+  if (!TOKEN_RE.test(token)) return null;
   const d = await db();
   const [row] = await d.query<EventRow>(`select ${EVENT_COLS} from events where admin_token_hash = $1`, [hashToken(token)]);
   return row ? loadEvent(d.query, row) : null;
@@ -151,8 +181,13 @@ export async function addParticipant(eventId: string, input: ParticipantInput) {
   const d = await db();
   await d.tx(async (q) => {
     await lockOpenEvent(q, eventId);
-    const [c] = await q<{ n: number }>(`select count(*)::int as n from participants where event_id = $1`, [eventId]);
+    const [c] = await q<{ n: number; recent: number }>(
+      `select count(*)::int as n, count(*) filter (where created_at > now() - interval '10 minutes')::int as recent
+       from participants where event_id = $1`,
+      [eventId],
+    );
     if (c.n >= MAX_PARTICIPANTS) throw new ConflictError(`参加者は${MAX_PARTICIPANTS}人までです`);
+    if (c.recent >= MAX_REGISTRATIONS_PER_10MIN) throw new RateLimitError(600);
     await q(
       `insert into participants (id, event_id, name, edit_token_hash) values ($1, $2, $3, $4)`,
       [id, eventId, input.name, hashToken(editToken)],
@@ -163,6 +198,8 @@ export async function addParticipant(eventId: string, input: ParticipantInput) {
 }
 
 async function authParticipant(q: Query, eventId: string, participantId: string, token: string) {
+  if (!EVENT_ID_RE.test(eventId) || !ROW_ID_RE.test(participantId)) throw new NotFoundError();
+  if (!TOKEN_RE.test(token)) throw new ForbiddenError();
   const [p] = await q<{ id: string; name: string; edit_token_hash: string }>(
     `select id, name, edit_token_hash from participants where id = $1 and event_id = $2`,
     [participantId, eventId],
@@ -196,7 +233,7 @@ export async function updateParticipant(eventId: string, participantId: string, 
 
 // 開催日時を確定する。確定済みなら ConflictError
 export async function confirmEvent(adminToken: string, slotId: string) {
-  if (!/^[0-9A-Za-z]{32}$/.test(adminToken)) throw new NotFoundError();
+  if (!TOKEN_RE.test(adminToken)) throw new NotFoundError();
   const d = await db();
   return d.tx(async (q) => {
     const [ev] = await q<{ id: string; status: string }>(
@@ -226,7 +263,7 @@ export async function deleteParticipant(eventId: string, participantId: string, 
 
 // 主催者によるイベントの削除（管理トークンで本人確認）。候補・参加者・回答もまとめて削除する
 export async function deleteEvent(adminToken: string) {
-  if (!/^[0-9A-Za-z]{32}$/.test(adminToken)) throw new NotFoundError();
+  if (!TOKEN_RE.test(adminToken)) throw new NotFoundError();
   const d = await db();
   const rows = await d.query(`delete from events where admin_token_hash = $1 returning id`, [hashToken(adminToken)]);
   if (rows.length === 0) throw new NotFoundError();

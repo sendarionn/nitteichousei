@@ -1,5 +1,6 @@
 import "server-only";
 import { DbUnavailableError, isConnectionError } from "./db-errors.ts";
+import { secureDbUrl } from "./db-url.ts";
 import { SCHEMA } from "./schema.ts";
 
 export { DbUnavailableError };
@@ -32,10 +33,16 @@ async function createPg(url: string): Promise<Db> {
     console.error("[db] DATABASE_URL の形式が不正です");
     throw new DbUnavailableError("invalid DATABASE_URL");
   }
+  try {
+    parsed = secureDbUrl(parsed, process.env.NODE_ENV === "production");
+  } catch (e) {
+    console.error("[db] 本番のDB接続では TLS の証明書検証を無効にできません（sslmode を確認してください）");
+    throw e;
+  }
   const { default: pg } = await import("pg");
   // Neon の無料枠では一定時間でDBが休止し接続が切れるため、アイドル接続を短く保ち、切断エラーでプロセスを落とさない
   const pool = new pg.Pool({
-    connectionString: url,
+    connectionString: parsed.toString(),
     max: 3,
     idleTimeoutMillis: 30_000,
     connectionTimeoutMillis: 15_000,

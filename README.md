@@ -35,8 +35,8 @@ npm run dev
 | `npm run dev` | 開発サーバー |
 | `npm run build` / `npm start` | 本番ビルド・起動（`PORT` で待受ポートを指定、`0.0.0.0` で待ち受ける） |
 | `npm run typecheck` | 型チェック |
-| `npm test` | 単体テスト（時刻計算、カレンダーURL、ICS、入力検証、集計、回数制限、保存期間切れの削除、旧データの移行） |
-| `BASE_URL=http://localhost:3000 npm run e2e` | 起動中のサーバーに対し、主催者1人・参加者4人で作成から削除までをAPI経由で検証。本番のDBには実行しない |
+| `npm test` | 単体テスト（時刻計算、カレンダーURL、ICS、入力検証、集計、回数制限、保存期間切れの削除、旧データの移行、セキュリティ（入力検証・CSRF判定・OAuth・Cookie・DB接続）） |
+| `BASE_URL=http://localhost:3000 npm run e2e` | 起動中のサーバーに対し、主催者1人・参加者4人で作成から削除までと、不正な入力・権限・CSRF・応答内容をAPI経由で検証。リクエストごとに送信元IP（`X-Real-IP`）を変えるため、本番のサーバー・DBには実行しない |
 | `node scripts/backup.ts <ファイル>` / `node scripts/restore.ts <ファイル>` | `DATABASE_URL` のDBのバックアップ・復元（後述） |
 
 ## 環境設定
@@ -46,7 +46,7 @@ npm run dev
 | 変数 | 未設定時の動作 |
 | --- | --- |
 | `DATABASE_URL` | 開発（`npm run dev`）: `.data/pglite` に組み込みPostgreSQL（PGlite）を作成して使う<br>本番（`npm start`）: DBを使う処理は503を返す（PGliteには切り替えない） |
-| `APP_URL` | リクエストのホスト名から公開URLを決める。本番では公開URLを設定する |
+| `APP_URL` | 開発: リクエストのホスト名から公開URLを決める<br>本番: 必須（`https://` で始まる公開URL）。未設定・不正なときは503 |
 | `CONTACT_URL` | プライバシーページの問い合わせ欄を「準備中」と表示する |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Googleカレンダー連携ボタンを表示しない |
 | `PGLITE_DIR` | 本番モードでローカル検証するときだけ指定する。本番環境には設定しない |
@@ -101,7 +101,8 @@ npm run dev
 | --- | --- |
 | 全ページが表示されない | Railway の無料枠を使い切った可能性。Usage を確認し、次の周期の開始を待つ（課金で回避しない） |
 | 「一時的に表示できません」・APIが503 | DBに接続できていない。Neon の無料枠（CU時間・転送量）の超過、`DATABASE_URL` の誤りを確認する。Neon が休止中なら次のアクセスで自動的に起動する |
-| 「操作が多すぎます」 | 回数制限。時間をおいて再試行する。制限はアプリの再起動で解除される |
+| 「操作が多すぎます」 | 回数制限。時間をおいて再試行する。IPごとの制限はアプリの再起動で解除されるが、イベント作成数・イベントごとの参加登録数の上限はDBの件数で判定するため再起動では解除されない |
+| 全ページが503「一時的に利用できません」 | `APP_URL` が未設定、または `https://` 以外。Railway の Variables を確認する（ログに `[config]` が出る） |
 | デプロイ後に古い表示のまま | Railway の Deployments でビルドの成否とログを確認する |
 
 ### バックアップと復元
