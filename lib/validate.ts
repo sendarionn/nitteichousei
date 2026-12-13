@@ -4,6 +4,8 @@ export class InputError extends Error {}
 
 export const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240];
 export const MAX_SLOTS = 100;
+// イベント名を空欄で作成したときに保存する名前
+export const DEFAULT_TITLE = "日程調整";
 
 function str(v: unknown, field: string, max: number, required: boolean): string {
   if (v === undefined || v === null) v = "";
@@ -24,7 +26,7 @@ export type NewEventInput = {
 
 export function parseNewEvent(body: unknown, now = new Date()): NewEventInput {
   const b = (body ?? {}) as Record<string, unknown>;
-  const title = str(b.title, "イベント名", 100, true);
+  const title = str(b.title, "イベント名", 100, false) || DEFAULT_TITLE;
   const description = str(b.description, "説明", 2000, false);
   const durationMinutes = Number(b.durationMinutes);
   if (!DURATIONS.includes(durationMinutes)) throw new InputError("所要時間が不正です");

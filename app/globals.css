@@ -52,7 +52,6 @@ a { color: var(--fg); text-underline-offset: 2px; }
 .eyebrow { margin: 16px 0 0; font-size: 0.875rem; }
 .meta { margin: 4px 0; font-size: 0.9rem; }
 .hint { margin: 4px 0 8px; font-size: 0.85rem; }
-.description { white-space: pre-wrap; margin: 8px 0; overflow-wrap: anywhere; }
 
 .field { margin: 0 0 24px; min-width: 0; }
 .label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
@@ -131,9 +130,29 @@ button:disabled { cursor: not-allowed; }
 }
 .tag-busy { border-style: dashed; color: var(--muted); border-color: var(--muted); font-weight: 400; margin-left: 6px; }
 
-/* Google連携 */
-.google-bar { display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap; margin: 8px 0 12px; font-size: 0.9rem; }
-.google-bar .google-scope { flex-basis: 100%; margin: 0; overflow-wrap: anywhere; }
+/* カレンダー連携: カレンダー直上の主要ボタンと連携先の選択肢 */
+.google-bar { margin: 12px 0; font-size: 0.9rem; }
+.google-state { display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap; }
+.connect-toggle { min-width: 20rem; padding: 12px 24px; }
+.connect-options { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 0; }
+.google-bar .google-scope { margin: 6px 0 0; overflow-wrap: anywhere; }
+
+/* カレンダーと一覧表の切り替え。非表示側は配置を保ったまま隠し、スクロール位置を維持する */
+.view-switch { display: inline-flex; margin: 4px 0 8px; border: 1px solid var(--fg); border-radius: var(--radius); overflow: hidden; }
+.view-switch button {
+  min-height: 44px;
+  min-width: 7rem;
+  padding: 8px 16px;
+  border: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  touch-action: manipulation;
+}
+.view-switch button + button { border-left: 1px solid var(--fg); }
+.view-switch button.on { background: var(--fg); color: #fff; font-weight: 600; }
+.view-pane { position: relative; }
+.view-hidden { position: absolute; top: 0; left: 0; right: 0; height: 0; overflow: hidden; visibility: hidden; }
 
 /* カレンダー: 縦は時刻、横は日付が連続する。見出しと時刻目盛りは固定 */
 .cal { border: 1px solid var(--line-strong); border-radius: var(--radius); margin: 8px 0 16px; min-width: 0; }
@@ -315,6 +334,37 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .results tr.best th, .results tr.best td { font-weight: 700; background: var(--subtle); }
 .results tr.best .sticky { box-shadow: inset 4px 0 0 var(--fg); background: var(--subtle); }
 .results .sub { display: block; font-size: 0.7rem; font-weight: 400; color: var(--muted); }
+/* 投票画面の一覧表: 日時・参加人数・自分の列を固定し、他の参加者の列を横スクロールする */
+.results-vote { --when-w: 12rem; --num-w: 3.5rem; --self-w: 4rem; }
+.results-vote .sticky { width: var(--when-w); min-width: var(--when-w); max-width: var(--when-w); border-right: 0; }
+.results-vote .num, .results-vote .self { position: sticky; z-index: 1; background: var(--bg); }
+.results-vote .num { left: var(--when-w); width: var(--num-w); min-width: var(--num-w); max-width: var(--num-w); }
+.results-vote .self {
+  left: calc(var(--when-w) + var(--num-w));
+  width: var(--self-w);
+  min-width: var(--self-w);
+  max-width: var(--self-w);
+  padding: 2px 4px;
+  text-align: center;
+  border-right: 1px solid var(--line-strong);
+}
+.results-vote thead .num, .results-vote thead .self { background: var(--subtle); padding: 8px 4px; }
+.results-vote tr.best .num, .results-vote tr.best .self { background: var(--subtle); }
+.self-mark {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 1rem;
+  touch-action: manipulation;
+}
+.self-mark.on { background: var(--fg); border-color: var(--fg); color: #fff; font-weight: 700; }
+@media (hover: hover) {
+  .self-mark:not(.on):hover { border-color: var(--fg); }
+}
 
 /* 投票 */
 .vote-status { display: flex; gap: 4px 16px; align-items: center; flex-wrap: wrap; min-height: 44px; margin: 0 0 24px; font-size: 0.9rem; }
@@ -366,4 +416,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   .results .sticky { white-space: normal; min-width: 6.5rem; }
   .results .when-time { display: block; }
   .results .name { max-width: 5rem; }
+  .results-vote { --when-w: 6.5rem; --num-w: 2.75rem; --self-w: 3.25rem; }
+  .connect-toggle { width: 100%; min-width: 0; }
 }

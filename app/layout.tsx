@@ -10,7 +10,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="ja">
       <body>
         <header className="site-header">
-          <Link href="/">日程調整</Link>
+          <Link href="/">新しいイベントを作成</Link>
         </header>
         <main>{children}</main>
         <footer className="site-footer">

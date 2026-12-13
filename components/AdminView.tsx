@@ -117,7 +117,6 @@ export function AdminView() {
     <>
       <p className="eyebrow">主催者用管理ページ</p>
       <h1>{ev.title}</h1>
-      {ev.description && <p className="description">{ev.description}</p>}
       <p className="meta">所要時間 {formatDuration(ev.durationMinutes)}</p>
       <TzNote tz={ev.timezone} />
 
@@ -147,13 +146,7 @@ export function AdminView() {
           </section>
         </>
       ) : (
-        <>
-          <section>
-            <h2>投票結果</h2>
-            <ResultsTable ev={ev} />
-          </section>
-          <AdminPanel ev={ev} token={token} onConfirmed={() => void load(token)} />
-        </>
+        <AdminPanel ev={ev} token={token} onConfirmed={() => void load(token)} />
       )}
 
       <section>

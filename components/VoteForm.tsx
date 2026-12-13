@@ -3,12 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatRange, formatTime } from "@/lib/time.ts";
-import type { PublicEvent } from "@/lib/types.ts";
+import { tallyWithOwn, type PublicEvent } from "@/lib/types.ts";
 import { isBusy } from "./candidateRange.ts";
 import { CopyField } from "./CopyField.tsx";
 import { clearCreds, editUrl, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
+import { ResultsTable } from "./ResultsTable.tsx";
+import { ViewSwitch } from "./ViewSwitch.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
@@ -213,16 +215,9 @@ export function VoteForm({ ev, mailEnabled }: { ev: PublicEvent; mailEnabled: bo
     setProfileOpen(false);
   }
 
-  // 参加人数は、自分以外の保存済み回答＋自分の現在の選択
-  const others = useMemo(() => {
-    const out: Record<string, number> = {};
-    for (const s of ev.slots) out[s.id] = 0;
-    for (const p of ev.participants) {
-      if (p.id === creds?.participantId) continue;
-      for (const id of p.available) if (id in out) out[id]++;
-    }
-    return out;
-  }, [ev, creds]);
+  // 参加人数は、自分以外の保存済み回答＋自分の現在の選択（カレンダーと一覧表で共用）
+  const ownId = creds?.participantId ?? null;
+  const counts = useMemo(() => tallyWithOwn(ev, ownId, selected), [ev, ownId, selected]);
 
   const connected = google.status === "connected";
   const status = (() => {
@@ -239,30 +234,42 @@ export function VoteForm({ ev, mailEnabled }: { ev: PublicEvent; mailEnabled: bo
     <section>
       <h2>参加できる日時を選択</h2>
       <p className="hint">候補日時をクリックすると参加、もう一度クリックで取り消し</p>
-      <GoogleBar google={google} label="Googleカレンダーの予定と重ねて表示" />
-      <WeekCalendar
-        tz={ev.timezone}
-        initialDate={new Date(ev.slots[0].start)}
-        busy={busy}
-        itemCountLabel="候補"
-        onRangeChange={(min, max) => setRange({ min, max })}
-        items={ev.slots.map((s) => {
-          const on = selected.has(s.id);
-          const count = others[s.id] + (on ? 1 : 0);
-          const conflict = connected && isBusy(s, busy);
-          const when = formatRange(new Date(s.start), new Date(s.end), ev.timezone);
-          return {
-            key: s.id,
-            start: new Date(s.start),
-            end: new Date(s.end),
-            text: `${on ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
-            sub: `${count}人${conflict ? "・予定あり" : ""}`,
-            tone: on ? "selected" : "candidate",
-            pressed: on,
-            onClick: () => toggle(s.id),
-            ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${conflict ? "、予定あり" : ""}`,
-          };
-        })}
+      <ViewSwitch
+        calendar={
+          <>
+            <GoogleBar google={google} />
+            <WeekCalendar
+              tz={ev.timezone}
+              initialDate={new Date(ev.slots[0].start)}
+              busy={busy}
+              itemCountLabel="候補"
+              onRangeChange={(min, max) => setRange({ min, max })}
+              items={ev.slots.map((s) => {
+                const on = selected.has(s.id);
+                const count = counts[s.id];
+                const conflict = connected && isBusy(s, busy);
+                const when = formatRange(new Date(s.start), new Date(s.end), ev.timezone);
+                return {
+                  key: s.id,
+                  start: new Date(s.start),
+                  end: new Date(s.end),
+                  text: `${on ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
+                  sub: `${count}人${conflict ? "・予定あり" : ""}`,
+                  tone: on ? "selected" : "candidate",
+                  pressed: on,
+                  onClick: () => toggle(s.id),
+                  ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${conflict ? "、予定あり" : ""}`,
+                };
+              })}
+            />
+          </>
+        }
+        table={
+          <ResultsTable
+            ev={ev}
+            self={{ participantId: ownId, selected, answered, counts, onToggle: toggle }}
+          />
+        }
       />
 
       <div className="vote-status">

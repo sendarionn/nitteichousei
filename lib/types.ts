@@ -51,3 +51,15 @@ export function bestSlotIds(t: Record<string, number>): Set<string> {
   const max = Math.max(0, ...Object.values(t));
   return new Set(max > 0 ? Object.keys(t).filter((id) => t[id] === max) : []);
 }
+
+// 投票中の参加人数: 自分以外の保存済み回答＋自分の現在の選択
+// 自分の保存済み回答（ownId）は除き、二重に数えない
+export function tallyWithOwn(
+  ev: Pick<PublicEvent, "slots" | "participants">,
+  ownId: string | null,
+  own: ReadonlySet<string>,
+): Record<string, number> {
+  const t = tally({ slots: ev.slots, participants: ev.participants.filter((p) => p.id !== ownId) });
+  for (const id of own) if (id in t) t[id]++;
+  return t;
+}

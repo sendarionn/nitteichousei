@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { bestSlotIds, tally, toParticipant } from "../lib/types.ts";
+import { bestSlotIds, tally, tallyWithOwn, toParticipant } from "../lib/types.ts";
 import { InputError, parseNewEvent, parseParticipant } from "../lib/validate.ts";
 
 const now = new Date("2026-12-13T00:00:00Z");
@@ -21,6 +21,19 @@ test("イベント作成の入力検証", () => {
   assert.throws(() => parseNewEvent({ title: "a", durationMinutes: 7, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] }, now), InputError);
   assert.throws(() => parseNewEvent({ title: "a", durationMinutes: 60, timezone: "Mars/Base", starts: ["2026-12-15T01:00:00Z"] }, now), InputError);
   assert.throws(() => parseNewEvent({ title: "a", durationMinutes: 60, timezone: "Asia/Tokyo", starts: ["2026-01-01T00:00:00Z"] }, now), InputError);
+});
+
+test("イベント名は任意。空欄・空白のみは既定名、101文字以上はエラー", () => {
+  const base = { durationMinutes: 60, timezone: "Asia/Tokyo", starts: ["2026-12-15T01:00:00Z"] };
+  assert.equal(parseNewEvent(base, now).title, "日程調整");
+  assert.equal(parseNewEvent({ ...base, title: "" }, now).title, "日程調整");
+  assert.equal(parseNewEvent({ ...base, title: " 　" }, now).title, "日程調整");
+  assert.equal(parseNewEvent({ ...base, title: "定例" }, now).title, "定例");
+  assert.equal(parseNewEvent({ ...base, title: "a".repeat(100) }, now).title.length, 100);
+  assert.throws(() => parseNewEvent({ ...base, title: "a".repeat(101) }, now), InputError);
+  // 説明は旧APIとの互換のため受け付ける
+  assert.equal(parseNewEvent({ ...base, description: "議題" }, now).description, "議題");
+  assert.equal(parseNewEvent(base, now).description, "");
 });
 
 test("参加者の登録: 名前必須、available 省略は未回答", () => {
@@ -61,4 +74,20 @@ test("集計と最多候補", () => {
   assert.deepEqual(t, { a: 1, b: 2, c: 0 });
   assert.deepEqual([...bestSlotIds(t)], ["b"]);
   assert.equal(bestSlotIds(tally({ slots, participants: [] })).size, 0);
+});
+
+test("投票中の集計: 自分の保存済み回答を二重に数えず、現在の選択を反映する", () => {
+  const ev = {
+    slots: [{ id: "s1" }, { id: "s2" }] as never,
+    participants: [
+      { id: "me", name: "自分", answered: true, available: ["s1"] },
+      { id: "p2", name: "B", answered: true, available: ["s1", "s2"] },
+    ],
+  };
+  assert.deepEqual(tallyWithOwn(ev, "me", new Set(["s1"])), { s1: 2, s2: 1 });
+  assert.deepEqual(tallyWithOwn(ev, "me", new Set(["s2"])), { s1: 1, s2: 2 });
+  assert.deepEqual(tallyWithOwn(ev, "me", new Set()), { s1: 1, s2: 1 });
+  // 未登録（ownId なし）は全員の保存済み回答＋現在の選択
+  assert.deepEqual(tallyWithOwn(ev, null, new Set(["s2"])), { s1: 2, s2: 2 });
+  assert.deepEqual([...bestSlotIds(tallyWithOwn(ev, "me", new Set(["s2"])))], ["s2"]);
 });

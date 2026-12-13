@@ -6,9 +6,12 @@ import { bestSlotIds, tally, type PublicEvent } from "@/lib/types.ts";
 import { candidateRange, isBusy } from "./candidateRange.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
+import { ResultsTable } from "./ResultsTable.tsx";
+import { ViewSwitch } from "./ViewSwitch.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
 
-// 開催日時の選択と確定。最多の候補を初期選択にするが、確定は主催者が行う
+// 投票状況（カレンダー・一覧表）と開催日時の確定。最多の候補を初期選択にするが、確定は主催者が行う
+// 一覧表は閲覧専用で、管理権限では参加者の回答を編集しない
 export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token: string; onConfirmed: () => void }) {
   const t = tally(ev);
   const best = bestSlotIds(t);
@@ -61,55 +64,65 @@ export function AdminPanel({ ev, token, onConfirmed }: { ev: PublicEvent; token:
   }
 
   return (
-    <section>
-      <h2>開催日時を確定</h2>
-      <GoogleBar google={google} label="Googleカレンダーの予定と重ねて表示" />
-      {connected && (
-        <WeekCalendar
-          tz={ev.timezone}
-          initialDate={new Date(ev.slots[0].start)}
-          busy={viewBusy}
-          itemCountLabel="候補"
-          onRangeChange={(min, max) => setViewRange({ min, max })}
-          items={ev.slots.map((s) => ({
-            key: s.id,
-            start: new Date(s.start),
-            end: new Date(s.end),
-            text: `${s.id === selected ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
-            sub: `${t[s.id]}人${isBusy(s, viewBusy) ? "・予定あり" : ""}`,
-            tone: s.id === selected ? "selected" : "candidate",
-            best: best.has(s.id),
-            pressed: s.id === selected,
-            ariaLabel: `${formatRange(new Date(s.start), new Date(s.end), ev.timezone)} 参加${t[s.id]}人${best.has(s.id) ? "、最多" : ""}`,
-            onClick: () => setSelected(s.id),
-          }))}
+    <>
+      <section>
+        <h2>投票状況</h2>
+        <ViewSwitch
+          calendar={
+            <>
+              <GoogleBar google={google} />
+              <WeekCalendar
+                tz={ev.timezone}
+                initialDate={new Date(ev.slots[0].start)}
+                busy={viewBusy}
+                itemCountLabel="候補"
+                onRangeChange={(min, max) => setViewRange({ min, max })}
+                items={ev.slots.map((s) => ({
+                  key: s.id,
+                  start: new Date(s.start),
+                  end: new Date(s.end),
+                  text: `${s.id === selected ? "✓ " : ""}${formatTime(new Date(s.start), ev.timezone)}`,
+                  sub: `${t[s.id]}人${isBusy(s, viewBusy) ? "・予定あり" : ""}`,
+                  tone: s.id === selected ? "selected" : "candidate",
+                  best: best.has(s.id),
+                  pressed: s.id === selected,
+                  ariaLabel: `${formatRange(new Date(s.start), new Date(s.end), ev.timezone)} 参加${t[s.id]}人${best.has(s.id) ? "、最多" : ""}を確定候補に選択`,
+                  onClick: () => setSelected(s.id),
+                }))}
+              />
+            </>
+          }
+          table={<ResultsTable ev={ev} />}
         />
-      )}
-      <fieldset className="confirm-list">
-        <legend className="visually-hidden">確定する日時</legend>
-        {ev.slots.map((s) => (
-          <label key={s.id} className={`confirm-row${selected === s.id ? " on" : ""}`}>
-            <input type="radio" name="slot" checked={selected === s.id} onChange={() => setSelected(s.id)} />
-            <span className="confirm-when">
-              {best.has(s.id) && <span aria-label="最多">★ </span>}
-              {formatRange(new Date(s.start), new Date(s.end), ev.timezone)}
-              {connected && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
-            </span>
-            <span className="confirm-count">
-              参加 {t[s.id]}人
-            </span>
-          </label>
-        ))}
-      </fieldset>
-      {warning && <p className="notice">{warning}</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      <button type="button" className="primary" onClick={confirm} disabled={submitting || !selected}>
-        {submitting ? "確定中…" : "この日時で確定"}
-      </button>
-    </section>
+      </section>
+      <section>
+        <h2>開催日時を確定</h2>
+        <fieldset className="confirm-list">
+          <legend className="visually-hidden">確定する日時</legend>
+          {ev.slots.map((s) => (
+            <label key={s.id} className={`confirm-row${selected === s.id ? " on" : ""}`}>
+              <input type="radio" name="slot" checked={selected === s.id} onChange={() => setSelected(s.id)} />
+              <span className="confirm-when">
+                {best.has(s.id) && <span aria-label="最多">★ </span>}
+                {formatRange(new Date(s.start), new Date(s.end), ev.timezone)}
+                {connected && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
+              </span>
+              <span className="confirm-count">
+                参加 {t[s.id]}人
+              </span>
+            </label>
+          ))}
+        </fieldset>
+        {warning && <p className="notice">{warning}</p>}
+        {error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
+        <button type="button" className="primary" onClick={confirm} disabled={submitting || !selected}>
+          {submitting ? "確定中…" : "この日時で確定"}
+        </button>
+      </section>
+    </>
   );
 }

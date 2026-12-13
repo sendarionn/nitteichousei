@@ -3,19 +3,19 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { formatDuration, formatRange, formatTime, overlaps } from "@/lib/time.ts";
-import { DURATIONS } from "@/lib/validate.ts";
+import { DEFAULT_TITLE, DURATIONS } from "@/lib/validate.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
 
 const DRAFT_KEY = "nc:draft";
-type Draft = { title: string; description: string; duration: number; starts: string[] };
+// 旧形式の下書きに含まれる description は読み捨てる
+type Draft = { title?: string; duration?: number; starts?: string[] };
 
 export function CreateForm() {
   const router = useRouter();
   const [tz, setTz] = useState<string | null>(null);
   const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
   const [duration, setDuration] = useState(60);
   const [starts, setStarts] = useState<number[]>([]);
   const [message, setMessage] = useState<string | null>(null);
@@ -33,16 +33,15 @@ export function CreateForm() {
       sessionStorage.removeItem(DRAFT_KEY);
       try {
         const d = JSON.parse(raw) as Draft;
-        setTitle(d.title);
-        setDescription(d.description);
-        setDuration(d.duration);
-        setStarts(d.starts.map((s) => new Date(s).getTime()).filter((t) => t > Date.now()));
+        if (typeof d.title === "string") setTitle(d.title);
+        if (typeof d.duration === "number" && DURATIONS.includes(d.duration)) setDuration(d.duration);
+        if (Array.isArray(d.starts)) setStarts(d.starts.map((s) => new Date(s).getTime()).filter((t) => t > Date.now()));
       } catch {}
     }
   }, []);
 
   const saveDraft = () => {
-    const d: Draft = { title, description, duration, starts: starts.map((t) => new Date(t).toISOString()) };
+    const d: Draft = { title, duration, starts: starts.map((t) => new Date(t).toISOString()) };
     sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
   };
 
@@ -68,7 +67,6 @@ export function CreateForm() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    if (!title.trim()) return setError("イベント名を入力してください");
     if (starts.length === 0) return setError("候補日時を1つ以上選択してください");
     setSubmitting(true);
     try {
@@ -77,7 +75,6 @@ export function CreateForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           title,
-          description,
           durationMinutes: duration,
           timezone: tz,
           starts: sorted.map((t) => new Date(t).toISOString()),
@@ -98,13 +95,7 @@ export function CreateForm() {
         <label className="label" htmlFor="title">
           イベント名
         </label>
-        <input id="title" value={title} maxLength={100} onChange={(e) => setTitle(e.target.value)} required />
-      </div>
-      <div className="field">
-        <label className="label" htmlFor="description">
-          説明（任意）
-        </label>
-        <textarea id="description" rows={3} maxLength={2000} value={description} onChange={(e) => setDescription(e.target.value)} />
+        <input id="title" value={title} maxLength={100} placeholder={DEFAULT_TITLE} onChange={(e) => setTitle(e.target.value)} />
       </div>
       <div className="field">
         <label className="label" htmlFor="duration">
@@ -122,7 +113,7 @@ export function CreateForm() {
       <div className="field">
         <span className="label">候補日時</span>
         <p className="hint">カレンダーの開始時刻をクリックして追加、もう一度クリックで削除</p>
-        <GoogleBar google={google} label="Googleカレンダーの予定を表示" beforeLeave={saveDraft} />
+        <GoogleBar google={google} beforeLeave={saveDraft} />
         {tz && (
           <WeekCalendar
             tz={tz}

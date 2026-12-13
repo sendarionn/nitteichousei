@@ -28,7 +28,6 @@ export default async function EventPage({ params }: Props) {
   return (
     <>
       <h1>{ev.title}</h1>
-      {ev.description && <p className="description">{ev.description}</p>}
       <p className="meta">所要時間 {formatDuration(ev.durationMinutes)}</p>
       <TzNote tz={ev.timezone} />
 
@@ -47,13 +46,7 @@ export default async function EventPage({ params }: Props) {
           </section>
         </>
       ) : (
-        <>
-          <VoteForm ev={ev} mailEnabled={emailEnabled()} />
-          <section>
-            <h2>投票状況</h2>
-            <ResultsTable ev={ev} />
-          </section>
-        </>
+        <VoteForm ev={ev} mailEnabled={emailEnabled()} />
       )}
     </>
   );
