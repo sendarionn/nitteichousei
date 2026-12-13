@@ -1,22 +1,27 @@
+"use client";
+
 import type { CalendarLinks as Links } from "@/lib/confirmed.ts";
+import { sendMetric } from "./metrics.ts";
 
 const attrs = (l: Links[number]) => (l.download ? { download: "" } : { target: "_blank", rel: "noopener noreferrer" });
 
-export function CalendarLinks({ links }: { links: Links }) {
+// source: 表示している画面（クリック数の区分）
+export function CalendarLinks({ links, source }: { links: Links; source: "vote" | "admin" }) {
   const main = links.filter((l) => l.primary);
   const rest = links.filter((l) => !l.primary);
+  const count = (l: Links[number]) => () => sendMetric("cal_add", `${source}.${l.id}`);
   return (
     <div>
       <h2>カレンダーに登録</h2>
       {main.map((l) => (
-        <a key={l.label} className="primary cal-add" href={l.href} {...attrs(l)}>
+        <a key={l.id} className="primary cal-add" href={l.href} onClick={count(l)} {...attrs(l)}>
           {l.label}
         </a>
       ))}
       <ul className="cal-links">
         {rest.map((l) => (
-          <li key={l.label}>
-            <a href={l.href} {...attrs(l)}>
+          <li key={l.id}>
+            <a href={l.href} onClick={count(l)} {...attrs(l)}>
               {l.label}
             </a>
           </li>

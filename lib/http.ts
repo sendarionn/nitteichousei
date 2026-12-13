@@ -3,6 +3,8 @@ import { AppUrlError } from "./app-url.ts";
 import { DbUnavailableError } from "./db-errors.ts";
 import { ConflictError, ForbiddenError, NotFoundError } from "./events.ts";
 import { RateLimitError } from "./rate-limit.ts";
+import { recordApi, type ApiLabel } from "./metrics.ts";
+import { ensureMetricsFlush } from "./metrics-store.ts";
 import { InputError } from "./validate.ts";
 
 export class PayloadTooLargeError extends Error {}
@@ -70,7 +72,10 @@ function logError(e: unknown) {
   console.error(`[api] ${safeErrorLabel(e)}`);
 }
 
-export function handle(fn: () => Promise<Response>): Promise<Response> {
+// label を渡したAPIは、結果の状態区分と処理時間を利用状況として記録する（記録の失敗は応答に影響しない）
+export function handle(fn: () => Promise<Response>, label?: ApiLabel): Promise<Response> {
+  const t0 = performance.now();
+  ensureMetricsFlush();
   return Promise.resolve()
     .then(fn)
     .catch((e: unknown) => {
@@ -91,5 +96,9 @@ export function handle(fn: () => Promise<Response>): Promise<Response> {
       }
       logError(e);
       return json({ error: "サーバーエラーが発生しました" }, 500);
+    })
+    .then((res) => {
+      if (label) recordApi(label, res.status, performance.now() - t0);
+      return res;
     });
 }

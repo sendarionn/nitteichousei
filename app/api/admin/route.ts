@@ -11,7 +11,7 @@ export function GET(req: Request) {
     const ev = await getEventByAdminToken(adminTokenOf(req));
     if (!ev) return json({ error: "見つかりません" }, 404);
     return json(ev);
-  });
+  }, "admin.get");
 }
 
 export function DELETE(req: Request) {
@@ -19,5 +19,5 @@ export function DELETE(req: Request) {
     limitWrite(req, "remove");
     await deleteEvent(adminTokenOf(req));
     return json({ ok: true });
-  });
+  }, "admin.delete");
 }

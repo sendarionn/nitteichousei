@@ -23,6 +23,8 @@ const nextConfig: NextConfig = {
       // 管理ページは外部へのリファラー送信を一切しない
       { source: "/admin", headers: [noStore, noIndex, { key: "Referrer-Policy", value: "no-referrer" }] },
       { source: "/a/:path*", headers: [noStore, noIndex, { key: "Referrer-Policy", value: "no-referrer" }] },
+      // 運営者用ダッシュボード。robots.txt には載せず（パスを公開しない）、ヘッダーで登録を防ぐ
+      { source: "/ops", headers: [noStore, noIndex, { key: "Referrer-Policy", value: "no-referrer" }] },
     ];
   },
 };

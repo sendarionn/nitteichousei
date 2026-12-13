@@ -8,6 +8,7 @@ import { isBusy } from "./candidateRange.ts";
 import { CopyField } from "./CopyField.tsx";
 import { clearCreds, editUrl, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
 import { useBusy, useGoogle } from "./google.ts";
+import { dragVoteCounted, markDragVoteCounted } from "./metrics.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { TrashIcon } from "./icons.tsx";
 import { ResultsTable } from "./ResultsTable.tsx";
@@ -45,7 +46,15 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
   const pending = useRef<string[] | null>(null);
   const inflight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // 利用状況: ドラッグで選択した回答を、このブラウザでイベントごとに1回だけ数える
+  const dragPending = useRef(false);
   credsRef.current = creds;
+  const dragMeta = () => (dragPending.current && !dragVoteCounted(ev.id) ? { meta: { drag: true } } : {});
+  const dragSaved = (sent: object) => {
+    if (!("meta" in sent)) return;
+    dragPending.current = false;
+    markDragVoteCounted(ev.id);
+  };
 
   const flush = useCallback(async () => {
     const c = credsRef.current;
@@ -54,11 +63,12 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     pending.current = null;
     inflight.current = true;
     setSave("saving");
+    const meta = dragMeta();
     try {
       const r = await fetch(`/api/events/${ev.id}/responses/${c.participantId}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json", "x-edit-token": c.token },
-        body: JSON.stringify({ available }),
+        body: JSON.stringify({ available, ...meta }),
       });
       if (!r.ok) {
         // 確定済み（409）の場合だけ理由を表示する
@@ -69,6 +79,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
         throw new Error("保存できませんでした");
       }
       setAnswered(true);
+      dragSaved(meta);
       if (!pending.current) {
         setSave("saved");
         setSaveError(null);
@@ -132,6 +143,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     const { add, ids } = rangeSelection(r);
     const next = new Set(selected);
     for (const id of ids) add ? next.add(id) : next.delete(id);
+    if (ids.length > 0) dragPending.current = true;
     setSelected(next);
     setDrag(null);
     if (creds) queueSave([...next]);
@@ -149,15 +161,19 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     setBusyAction(true);
     try {
       const sel = available ?? [...selected];
+      const answering = Boolean(available || sel.length > 0);
+      const meta = answering && !available ? dragMeta() : {};
       const r = await fetch(`/api/events/${ev.id}/responses`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          available: available || sel.length > 0 ? sel : undefined,
+          available: answering ? sel : undefined,
+          ...meta,
         }),
       });
       if (!r.ok) throw new Error(await errorOf(r, "登録できませんでした"));
+      dragSaved(meta);
       const j = (await r.json()) as { participantId: string; editToken: string };
       const c = { participantId: j.participantId, token: j.editToken };
       saveCreds(ev.id, c);
@@ -249,6 +265,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     <section>
       <h2>参加できる日時を選択</h2>
       <ViewSwitch
+        metric="table.vote"
         calendar={
           <>
             <GoogleBar google={google} />

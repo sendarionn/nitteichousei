@@ -8,5 +8,5 @@ export function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
     limitRequest(req, "read");
     const ev = await getPublicEvent((await ctx.params).id);
     return ev ? json(ev) : json({ error: "見つかりません" }, 404);
-  });
+  }, "events.get");
 }

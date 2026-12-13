@@ -39,6 +39,19 @@ create table if not exists answers (
   value text not null check (value in ('yes', 'maybe', 'no')),
   primary key (participant_id, slot_id)
 );
+-- 匿名の利用状況（日本時間の日付・指標・区分ごとの件数のみ。個人・イベントを特定する値は持たない）
+create table if not exists stats_daily (
+  day date not null,
+  metric text not null,
+  dim text not null default '',
+  value bigint not null default 0,
+  primary key (day, metric, dim)
+);
+-- 運営者用ダッシュボードのログインセッション（トークンのハッシュと有効期限のみ）
+create table if not exists ops_sessions (
+  token_hash text primary key,
+  expires_at timestamptz not null
+);
 -- メール通知の廃止（2026-12-13）: 旧スキーマの participants.email を消去してから列を削除する
 -- 列がなければ何もしない。他の列・イベント・回答は変更しない
 do $$

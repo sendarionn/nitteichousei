@@ -96,6 +96,12 @@ export function parseParticipant(body: unknown, slotIds: string[], creating: boo
   return out;
 }
 
+// 利用状況の記録用の付加情報（真偽値のみ。それ以外の値は無視する）
+export function parseMeta(body: unknown): { drag: boolean } {
+  const m = (body as { meta?: unknown } | null)?.meta;
+  return { drag: typeof m === "object" && m !== null && (m as { drag?: unknown }).drag === true };
+}
+
 // Google FreeBusy の取得期間
 export const MAX_BUSY_RANGE_MS = 62 * 24 * 3600_000;
 export function parseBusyRange(body: unknown): { min: Date; max: Date } {

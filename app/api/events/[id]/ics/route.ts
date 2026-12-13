@@ -17,5 +17,5 @@ export function GET(req: Request, ctx: { params: Promise<{ id: string }> }) {
         "Cache-Control": "no-store",
       },
     });
-  });
+  }, "events.ics");
 }

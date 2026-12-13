@@ -1,12 +1,14 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { AppUrlError, isCrossSiteWrite, parseAppUrl } from "./lib/app-url.ts";
 import { clientIp, hit, LIMITS, RateLimitError } from "./lib/rate-limit.ts";
+import { deviceClass, inflowClass, isBot, pageKind, track } from "./lib/metrics.ts";
 
 // すべてのページ・APIの前段で行う共通の防御
 // 1. 回数制限（IPごと・サービス全体・イベントごとの閲覧）。ページ表示からAPIの制限を迂回させない
 // 2. API への状態変更リクエストがクロスサイトから来たら拒否（CSRF）
 // 3. ページに nonce 付きの Content-Security-Policy を付ける
 // 4. 本番（https）では HSTS を付ける
+// 5. ページ閲覧数を匿名の件数として数える（端末・流入は区分だけを残し、User-Agent・参照元は保存しない）
 
 const EVENT_READ_RE = /^\/(?:e|api\/events)\/([0-9A-Za-z]{12})(?:\/ics)?$/;
 
@@ -66,6 +68,8 @@ export function proxy(req: NextRequest) {
     return NextResponse.json({ error: "このリクエストは受け付けられません" }, { status: 403, headers: { "Cache-Control": "no-store" } });
   }
 
+  if (!api) countPageView(req, path, origin);
+
   const https = origin.startsWith("https://");
   let res: NextResponse;
   if (api) {
@@ -81,6 +85,34 @@ export function proxy(req: NextRequest) {
   }
   if (production && https) res.headers.set("Strict-Transport-Security", "max-age=31536000");
   return res;
+}
+
+// ページ閲覧の計数。運営者用ダッシュボード（/ops）・先読み・再読み込み用の通信は数えない
+function countPageView(req: NextRequest, path: string, origin: string) {
+  try {
+    if (req.method !== "GET" || path === "/ops" || path.startsWith("/ops/")) return;
+    const h = req.headers;
+    if (h.get("next-router-prefetch") || /prefetch/i.test(h.get("sec-purpose") ?? h.get("purpose") ?? "")) return;
+    const ua = h.get("user-agent");
+    const document = h.get("sec-fetch-dest") === "document";
+    const referer = h.get("referer");
+    if (!document) {
+      // アプリ内のページ移動（RSC）は、移動元と別のページのときだけ数える（同じページの再取得は数えない）
+      if (h.get("rsc") !== "1" || !referer) return;
+      let from = "";
+      try {
+        from = new URL(referer).pathname;
+      } catch {}
+      if (from === path) return;
+    }
+    if (isBot(ua)) return track("pv_bot");
+    track("pv", pageKind(path));
+    if (document) {
+      track("device", deviceClass(ua));
+      const inflow = inflowClass(referer, new URL(origin).hostname);
+      if (inflow) track("inflow", inflow);
+    }
+  } catch {}
 }
 
 export const config = {

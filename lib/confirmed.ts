@@ -21,7 +21,14 @@ export function calendarEventOf(ev: PublicEvent, origin: string): CalendarEvent 
 }
 
 // primary: 確定後の画面で主要ボタンとして先頭に表示する
-export type CalendarLinks = { label: string; href: string; download?: boolean; primary?: boolean }[];
+// id: 利用状況（カレンダー登録ボタンのクリック数）の区分
+export type CalendarLinks = {
+  id: "google" | "apple" | "outlook" | "m365" | "ics";
+  label: string;
+  href: string;
+  download?: boolean;
+  primary?: boolean;
+}[];
 
 // いずれも予定作成画面へのURLかICSファイルで、カレンダーへの書き込み権限や事前の連携は不要
 
@@ -30,11 +37,11 @@ export function calendarLinks(ev: PublicEvent, origin: string): CalendarLinks {
   if (!c) return [];
   const ics = `${origin}/api/events/${ev.id}/ics`;
   return [
-    { label: "Googleカレンダーに追加", href: googleCalendarUrl(c), primary: true },
-    { label: "Appleカレンダー", href: ics, download: true },
-    { label: "Outlook.com", href: outlookComUrl(c) },
-    { label: "Microsoft 365", href: microsoft365Url(c) },
-    { label: "その他（ICSファイル）", href: ics, download: true },
+    { id: "google", label: "Googleカレンダーに追加", href: googleCalendarUrl(c), primary: true },
+    { id: "apple", label: "Appleカレンダー", href: ics, download: true },
+    { id: "outlook", label: "Outlook.com", href: outlookComUrl(c) },
+    { id: "m365", label: "Microsoft 365", href: microsoft365Url(c) },
+    { id: "ics", label: "その他（ICSファイル）", href: ics, download: true },
   ];
 }
 

@@ -4,10 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { HomeIcon } from "./icons.tsx";
 
-// トップ兼作成ページ（/）ではヘッダーを出さない
+// トップ兼作成ページ（/）と運営者用ダッシュボード（/ops）ではヘッダーを出さない
 export function SiteHeader() {
   const path = usePathname();
-  if (path === "/") return null;
+  if (path === "/" || path === "/ops") return null;
   return (
     <header className="site-header">
       <Link href="/" className="home-link">

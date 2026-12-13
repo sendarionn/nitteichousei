@@ -128,7 +128,7 @@ export function AdminView() {
             <p className="label">開催日時（確定）</p>
             <p className="confirmed-when">{formatEventRangeLong(new Date(slot.start), new Date(slot.end), ev.timezone, ev.allDay)}</p>
           </section>
-          <CalendarLinks links={calendarLinks(ev, origin)} />
+          <CalendarLinks links={calendarLinks(ev, origin)} source="admin" />
           <section>
             <h2>投票結果</h2>
             <ResultsTable ev={ev} />

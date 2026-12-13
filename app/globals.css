@@ -610,3 +610,46 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   .connect-button, .cal-add { width: 100%; min-width: 0; }
   .duration-scale span:nth-child(even) { visibility: hidden; }
 }
+
+/* 運営ダッシュボード（/ops） */
+.ops-login { max-width: 400px; }
+.ops-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.ops-controls { display: flex; gap: 8px 16px; flex-wrap: wrap; margin-top: 8px; }
+.ops-controls .view-switch button { min-width: 44px; }
+.ops-custom { display: flex; gap: 8px 12px; align-items: flex-end; flex-wrap: wrap; margin: 8px 0; }
+.ops-custom label { display: grid; gap: 4px; font-size: 0.85rem; font-weight: 600; }
+.ops-custom input { width: auto; }
+.ops section { margin: 32px 0; }
+.ops h3 { font-size: 0.95rem; margin: 16px 0 8px; }
+.ops-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 16px 0; }
+.ops-card { padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--radius); }
+.ops-card-label { font-size: 0.85rem; color: var(--muted); }
+.ops-card-value { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.3; }
+.ops-card .hint { margin: 2px 0 0; font-size: 0.75rem; }
+.ops-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px 24px; }
+.ops-figure { margin: 0; min-width: 0; }
+.ops-figure figcaption { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font-size: 0.9rem; font-weight: 600; margin-bottom: 6px; }
+.ops-series-value { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ops-series { display: block; width: 100%; height: 120px; touch-action: pan-y; }
+.ops-axis { stroke: var(--line-strong); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ops-bar { fill: var(--line-strong); }
+.ops-bar.on { fill: var(--fg); }
+.ops-series-axis { display: flex; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.ops-series-table summary { font-size: 0.8rem; color: var(--muted); cursor: pointer; padding: 6px 0; }
+.ops-series-table .ops-table { max-height: 240px; overflow: auto; }
+.ops-hist { display: flex; gap: 2px; height: 150px; }
+.ops-hist-col { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; }
+.ops-hist-value { text-align: center; font-size: 0.75rem; font-variant-numeric: tabular-nums; }
+.ops-hist-track { flex: 1; display: flex; align-items: flex-end; border-bottom: 1px solid var(--line-strong); }
+.ops-hist-bar { display: block; width: 100%; background: var(--line-strong); border-radius: 4px 4px 0 0; }
+.ops-hist-label { text-align: center; font-size: 0.68rem; color: var(--muted); line-height: 1.3; margin-top: 4px; overflow-wrap: anywhere; }
+.ops-bars { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.ops-bar-head { display: flex; justify-content: space-between; gap: 8px; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.ops-bars .hint { margin: 2px 0 0; font-size: 0.75rem; }
+.ops-meter { height: 8px; background: var(--subtle); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+.ops-meter span { display: block; height: 100%; background: var(--fg); border-radius: 4px; }
+.ops-table { overflow-x: auto; }
+.ops-table table { border-collapse: collapse; width: 100%; font-size: 0.85rem; font-variant-numeric: tabular-nums; }
+.ops-table th, .ops-table td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.ops-table th:first-child { text-align: left; font-weight: 400; }
+.ops-table thead th { font-weight: 600; color: var(--muted); }

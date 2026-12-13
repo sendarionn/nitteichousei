@@ -18,5 +18,5 @@ export function POST(req: Request) {
     // 以前の版で Path=/ に設定した Cookie も消す
     res.headers.append("Set-Cookie", expiredCookie(TOKEN_COOKIE, "/", secure, "Lax"));
     return res;
-  });
+  }, "google.disconnect");
 }

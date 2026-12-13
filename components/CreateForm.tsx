@@ -20,6 +20,7 @@ export function CreateForm() {
   const [title, setTitle] = useState("");
   const [titleMissing, setTitleMissing] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
+  const usedDrag = useRef(false);
   const [duration, setDuration] = useState(60);
   const [allDay, setAllDay] = useState(false);
   const [starts, setStarts] = useState<number[]>([]);
@@ -95,6 +96,7 @@ export function CreateForm() {
 
   function commitRange(r: CalRange) {
     const p = dragPlan(r);
+    if (r.originKey === null && p.add.length > 0) usedDrag.current = true;
     setStarts(r.originKey !== null ? starts.filter((t) => !p.remove.includes(t)) : [...starts, ...p.add]);
     setDrag(null);
     setMessage(null);
@@ -120,6 +122,8 @@ export function CreateForm() {
           allDay,
           timezone: tz,
           starts: sorted.map((t) => new Date(t).toISOString()),
+          // 利用状況: ドラッグで候補を追加したか（件数の集計のみに使う）
+          meta: { drag: usedDrag.current },
         }),
       });
       const j = await r.json();

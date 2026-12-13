@@ -67,6 +67,13 @@ export const LIMITS = {
   writeGlobal: { limit: 6000, windowMs: 10 * MIN },
   googleGlobal: { limit: 1000, windowMs: 10 * MIN },
   requestGlobal: { limit: 30_000, windowMs: 10 * MIN },
+  // 利用状況の記録（画面操作の通知）
+  metrics: { limit: 300, windowMs: 10 * MIN },
+  metricsGlobal: { limit: 20_000, windowMs: 10 * MIN },
+  // 運営者用ダッシュボード: ログインの試行（IPごと・全体）と集計APIの取得
+  opsLogin: { limit: 10, windowMs: 15 * MIN },
+  opsLoginGlobal: { limit: 50, windowMs: 15 * MIN },
+  opsApi: { limit: 300, windowMs: 10 * MIN },
 } satisfies Record<string, Limit>;
 
 export type LimitName = keyof typeof LIMITS;

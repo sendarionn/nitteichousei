@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { RETENTION_DAYS } from "@/lib/retention.ts";
+import { RETENTION_DAYS, STATS_RETENTION_DAYS } from "@/lib/retention.ts";
 
 export const metadata: Metadata = { title: "プライバシーと削除 - 日程調整" };
 export const dynamic = "force-dynamic";
@@ -21,6 +21,18 @@ export default function PrivacyPage() {
       </section>
 
       <section>
+        <h2>利用状況の集計</h2>
+        <p>サービスの改善と障害の把握のため、運営者が利用状況を件数として集計します</p>
+        <ul>
+          <li>日付ごとの件数のみ：ページの閲覧数、イベントの作成・回答・確定の数、機能（ドラッグ選択・一覧表・カレンダー登録・Googleカレンダー連携）の利用回数、APIの成功・失敗の数と処理時間</li>
+          <li>区分のみ：端末（PC・スマートフォン・タブレット・その他）、流入元（検索・SNS・外部サイト・直接）</li>
+          <li>イベント名・説明・参加者名・回答内容・候補日時・カレンダーの予定、IPアドレス・端末の詳細・参照元のURL・トークンは集計データに含めません</li>
+          <li>集計のためのCookieや利用者ごとの識別子は使いません。ドラッグ選択の利用を二重に数えないよう、このブラウザの localStorage に「イベントごとに数えた」印のみを保存します</li>
+          <li>集計データの保存期間は{STATS_RETENTION_DAYS}日です</li>
+        </ul>
+      </section>
+
+      <section>
         <h2>公開範囲とURLの扱い</h2>
         <ul>
           <li>投票URLを知っている人は誰でも、イベント名・候補日時・参加者の名前と回答を閲覧できます</li>
@@ -35,6 +47,7 @@ export default function PrivacyPage() {
         <h2>ブラウザに保存する情報</h2>
         <ul>
           <li>回答を編集するためのトークン（このブラウザの localStorage）</li>
+          <li>ドラッグ選択の利用を集計済みかの印（このブラウザの localStorage、イベントごと）</li>
           <li>Googleカレンダーと連携した場合のみ、空き時間を取得するための一時的な認証情報（Cookie、有効期限まで）</li>
         </ul>
       </section>

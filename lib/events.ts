@@ -226,14 +226,20 @@ export async function getOwnParticipant(eventId: string, participantId: string, 
   return { name: p.name, answered, available };
 }
 
+// firstAnswer: 未回答だった参加者が初めて回答した（利用状況の投票者数に使う。編集では数えない）
 export async function updateParticipant(eventId: string, participantId: string, token: string, input: ParticipantInput) {
   const d = await db();
-  await d.tx(async (q) => {
+  return d.tx(async (q) => {
     await lockOpenEvent(q, eventId);
     await authParticipant(q, eventId, participantId, token);
+    let firstAnswer = false;
     if (input.name !== undefined) await q(`update participants set name = $1 where id = $2`, [input.name, participantId]);
-    if (input.available) await writeAvailability(q, eventId, participantId, input.available);
+    if (input.available) {
+      firstAnswer = (await q(`select 1 from answers where participant_id = $1 limit 1`, [participantId])).length === 0;
+      await writeAvailability(q, eventId, participantId, input.available);
+    }
     await q(`update participants set updated_at = now() where id = $1`, [participantId]);
+    return { firstAnswer };
   });
 }
 
