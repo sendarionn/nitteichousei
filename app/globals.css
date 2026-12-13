@@ -311,7 +311,6 @@ button:disabled { cursor: not-allowed; }
   height: clamp(320px, 62vh, 560px);
   overflow: auto;
   overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory;
   -webkit-overflow-scrolling: touch;
 }
 .cal-all-day .cal-scroll { height: auto; }
@@ -341,10 +340,7 @@ button:disabled { cursor: not-allowed; }
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.cal-col { flex: none; scroll-snap-align: start; border-right: 1px solid var(--line); }
-/* 広い画面は週の初日（月曜）にだけ揃え、1回の横スクロールで1週ずつ移動する */
-.cal-wide .cal-col { scroll-snap-align: none; }
-.cal-wide .cal-col.cal-week-start { scroll-snap-align: start; scroll-snap-stop: always; }
+.cal-col { flex: none; border-right: 1px solid var(--line); }
 .cal-head {
   position: sticky;
   top: 0;
@@ -448,7 +444,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-preview-change { outline: 2px dashed var(--fg); outline-offset: -4px; }
 .cal-preview-remove { opacity: 0.45; text-decoration: line-through; }
 .cal-range { position: absolute; left: 0; right: 0; z-index: 3; pointer-events: none; border: 2px dashed var(--fg); background: color-mix(in srgb, var(--fg) 10%, transparent); }
-.cal-dragging .cal-scroll { scroll-snap-type: none; }
 /* 未選択の候補: 背景色にグレーの枠線 */
 .cal-candidate { background: var(--bg); color: var(--soft); border: 1px solid var(--line-strong); }
 @media (hover: hover) {

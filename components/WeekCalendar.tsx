@@ -7,7 +7,6 @@ import {
   civilOf,
   formatDay,
   formatTime,
-  weekdayOf,
   zonedToUtc,
   type CivilDate,
 } from "@/lib/time.ts";
@@ -111,7 +110,7 @@ const DayColumn = memo(
     const dayUrl = busyBoxes.length > 0 ? googleCalendarDayUrl(p.day) : "";
     const dayLabel = `Googleカレンダーで詳細を確認（${formatDay(p.day)}）`;
     return (
-      <div className={`cal-col${weekdayOf(p.day) === 1 ? " cal-week-start" : ""}`} style={{ width: p.width }}>
+      <div className="cal-col" style={{ width: p.width }}>
         <div className={`cal-head${p.isToday ? " cal-today" : ""}`}>
           {formatDay(p.day)}
           {p.isToday && <span className="visually-hidden">（今日）</span>}
@@ -240,8 +239,9 @@ export function WeekCalendar(props: {
   const coarse = useMedia("(pointer: coarse)");
   const ready = narrow !== null && coarse !== null;
   const visible = narrow ? 3 : 7;
-  // 横スクロール・移動の単位。広い画面は週（月曜始まり）、狭い画面は1日
-  const snapDays = narrow ? 1 : 7;
+  // 「今日」・日付選択・キーボードで移動するときの揃え方。広い画面は週（月曜始まり）、狭い画面は1日
+  // 通常の横スクロールは揃えず、ブラウザ標準の連続スクロールのまま任意の位置で止まる
+  const jumpDays = narrow ? 1 : 7;
   const step = allDay ? 1440 : STEP;
   const slots = allDay ? 1 : SLOTS;
   const row = allDay ? 64 : coarse ? 44 : 24;
@@ -272,6 +272,8 @@ export function WeekCalendar(props: {
   const [dayWidth, setDayWidth] = useState(0);
   const [first, setFirst] = useState(0);
   const firstRef = useRef(0);
+  // 横位置（日数。小数を含む）。幅が変わったときに同じ位置を保つ
+  const posRef = useRef(0);
   const pendingIndex = useRef<number | null>(null);
   const lastScrollAt = useRef(0);
 
@@ -295,25 +297,30 @@ export function WeekCalendar(props: {
     const init = civilOf(props.initialDate ?? new Date(), tz);
     const idx = dayDiff(start, narrow ? init : startOfWeek(init));
     el.scrollLeft = idx * dayWidth;
+    prevDayWidth.current = dayWidth;
     el.scrollTop = allDay ? 0 : INITIAL_HOUR * (60 / STEP) * row;
     // 現在の枠の高さで位置を決めたので、高さ変更による補正の基準も合わせる
     prevRow.current = row;
     firstRef.current = idx;
+    posRef.current = idx;
     setFirst(idx);
   }, [dayWidth]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // 幅・枠の高さが変わったら、先頭の日付と表示中の時刻を維持する
+  // 幅・枠の高さが変わったら、表示中の日付と時刻を維持する
   const prevRow = useRef(row);
+  const prevDayWidth = useRef(dayWidth);
   useLayoutEffect(() => {
     const el = scrollRef.current;
     if (!el || !initialized.current) return;
-    firstRef.current = alignIndex(firstRef.current, snapDays);
-    el.scrollLeft = firstRef.current * dayWidth;
+    if (prevDayWidth.current !== dayWidth) {
+      el.scrollLeft = posRef.current * dayWidth;
+      prevDayWidth.current = dayWidth;
+    }
     if (prevRow.current !== row) {
       el.scrollTop = (el.scrollTop * row) / prevRow.current;
       prevRow.current = row;
     }
-  }, [dayWidth, row, snapDays]);
+  }, [dayWidth, row]);
 
   // 日数を追加した後に、予約していた位置へ移動する
   useLayoutEffect(() => {
@@ -327,7 +334,8 @@ export function WeekCalendar(props: {
     const el = scrollRef.current;
     if (!el || !dayWidth) return;
     lastScrollAt.current = Date.now();
-    const idx = Math.max(0, Math.round(el.scrollLeft / dayWidth));
+    posRef.current = el.scrollLeft / dayWidth;
+    const idx = Math.max(0, Math.round(posRef.current));
     if (idx !== firstRef.current) {
       firstRef.current = idx;
       setFirst(idx);
@@ -338,7 +346,7 @@ export function WeekCalendar(props: {
   function goTo(idx: number) {
     const el = scrollRef.current;
     if (!el) return;
-    const target = alignIndex(idx, snapDays);
+    const target = alignIndex(idx, jumpDays);
     if (target + visible > count) {
       pendingIndex.current = target;
       setCount(target + visible + CHUNK);
@@ -347,51 +355,20 @@ export function WeekCalendar(props: {
     el.scrollLeft = target * dayWidth;
   }
 
-  // 広い画面のトラックパッド・ホイールの横スクロールは、1回の操作（慣性を含む）で1週ずつ移動する
-  // CSSのスナップだけでは、小さな操作で元の週に戻り、大きな操作で数週進むため
-  const goToRef = useRef(goTo);
-  goToRef.current = goTo;
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el || narrow !== false) return;
-    let acc = 0;
-    let locked = false;
-    let timer: ReturnType<typeof setTimeout> | null = null;
-    const onWheel = (e: WheelEvent) => {
-      // 縦方向が主の操作（通常のホイール・縦スクロール）はそのまま。Shift+ホイールは横として扱う
-      const dx = e.shiftKey && e.deltaX === 0 ? e.deltaY : e.deltaX;
-      if (Math.abs(dx) <= Math.abs(e.shiftKey ? 0 : e.deltaY)) return;
-      e.preventDefault();
-      if (gesture.current?.active) return;
-      if (timer) clearTimeout(timer);
-      timer = setTimeout(() => {
-        acc = 0;
-        locked = false;
-      }, 200);
-      if (locked) return;
-      acc += dx;
-      if (Math.abs(acc) < 30) return;
-      locked = true;
-      goToRef.current(firstRef.current + (acc > 0 ? 7 : -7));
-    };
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => {
-      el.removeEventListener("wheel", onWheel);
-      if (timer) clearTimeout(timer);
-    };
-  }, [narrow]);
-
   const firstDay = days[Math.min(first, days.length - 1)];
   const lastDay = addDays(firstDay, visible - 1);
   const rangeMin = zonedToUtc(firstDay, 0, 0, tz);
   const rangeMax = zonedToUtc(addDays(lastDay, 1), 0, 0, tz);
+  // 通知する表示期間。横スクロールは日の途中でも止まるため、両端で一部だけ見えている日を含める
+  const notifyMin = zonedToUtc(addDays(firstDay, -1), 0, 0, tz);
+  const notifyMax = zonedToUtc(addDays(lastDay, 2), 0, 0, tz);
 
   // 表示期間の変更を、スクロールが止まってから通知する
   useEffect(() => {
     if (!onRangeChange || !dayWidth) return;
-    const t = setTimeout(() => onRangeChange(rangeMin, rangeMax), 250);
+    const t = setTimeout(() => onRangeChange(notifyMin, notifyMax), 250);
     return () => clearTimeout(t);
-  }, [rangeMin.getTime(), rangeMax.getTime(), dayWidth]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [notifyMin.getTime(), notifyMax.getTime(), dayWidth]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // スクロール中・スワイプ後のタップを選択として扱わない（キーボード操作は対象外）
   const down = useRef<{ x: number; y: number; blocked: boolean } | null>(null);
@@ -422,12 +399,11 @@ export function WeekCalendar(props: {
     active: boolean;
     timer: number | null;
     raf: number | null;
-    lastH: number;
     cleanup: () => void;
   };
   const gesture = useRef<Gesture | null>(null);
-  const geo = useRef({ dayWidth, row, count, start, tz, nowMinute, step, slots, allDay, snapDays });
-  geo.current = { dayWidth, row, count, start, tz, nowMinute, step, slots, allDay, snapDays };
+  const geo = useRef({ dayWidth, row, count, start, tz, nowMinute, step, slots, allDay });
+  geo.current = { dayWidth, row, count, start, tz, nowMinute, step, slots, allDay };
 
   // 表示領域内の座標から枠を求める（候補・予定の上でも同じ）
   const cellAt = (x: number, y: number): CellPos => {
@@ -464,24 +440,16 @@ export function WeekCalendar(props: {
     setDragRect(normalizeRect(g.start, c));
     previewRef.current?.(rangeOf(g));
   };
-  // 表示領域の端に近づいたら縦は連続して、横は1日ずつ自動スクロールする
+  // 表示領域の端に近づいたら、縦・横とも連続して自動スクロールする（横は約0.3秒で1日分）
   const autoScroll = (g: Gesture) => {
     const el = scrollRef.current;
     if (!el || gesture.current !== g || !g.active) return;
     const b = el.getBoundingClientRect();
     if (g.y < b.top + HEAD_H + EDGE) el.scrollTop -= 8;
     else if (g.y > b.bottom - EDGE) el.scrollTop += 8;
-    const t = performance.now();
-    // 週単位の移動は間隔を長くし、行き過ぎを防ぐ
-    if (t - g.lastH > (geo.current.snapDays > 1 ? 700 : 350)) {
-      if (g.x < b.left + TIME_W + EDGE && el.scrollLeft > 0) {
-        el.scrollLeft -= geo.current.dayWidth * geo.current.snapDays;
-        g.lastH = t;
-      } else if (g.x > b.right - EDGE) {
-        el.scrollLeft += geo.current.dayWidth * geo.current.snapDays;
-        g.lastH = t;
-      }
-    }
+    const dx = Math.max(4, geo.current.dayWidth / 20);
+    if (g.x < b.left + TIME_W + EDGE) el.scrollLeft -= dx;
+    else if (g.x > b.right - EDGE) el.scrollLeft += dx;
     track(g);
     g.raf = requestAnimationFrame(() => autoScroll(g));
   };
@@ -490,7 +458,6 @@ export function WeekCalendar(props: {
     g.timer = null;
     g.active = true;
     g.cur = cellAt(g.x, g.y);
-    g.lastH = performance.now();
     setDragRect(normalizeRect(g.start, g.cur));
     previewRef.current?.(rangeOf(g));
     g.raf = requestAnimationFrame(() => autoScroll(g));
@@ -522,7 +489,6 @@ export function WeekCalendar(props: {
       active: false,
       timer: null,
       raf: null,
-      lastH: 0,
       cleanup: () => undefined,
     };
     const move = (ev: PointerEvent) => {
@@ -677,7 +643,7 @@ export function WeekCalendar(props: {
         : `${firstDay.y}年${firstDay.m}月–${lastDay.y}年${lastDay.m}月`;
 
   return (
-    <div className={`cal${allDay ? " cal-all-day" : ""}${narrow ? "" : " cal-wide"}${dragRect ? " cal-dragging" : ""}`}>
+    <div className={`cal${allDay ? " cal-all-day" : ""}${dragRect ? " cal-dragging" : ""}`}>
       <div className="cal-nav">
         <button type="button" className="secondary" onClick={() => goTo(dayDiff(start, today))}>
           今日
