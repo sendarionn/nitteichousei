@@ -66,8 +66,11 @@ export async function queryFreeBusy(accessToken: string, timeMin: Date, timeMax:
   });
   if (res.status === 401 || res.status === 403) throw new GoogleAuthError();
   if (!res.ok) throw new Error(`freebusy failed: ${res.status}`);
-  const j = (await res.json()) as { calendars?: Record<string, { busy?: { start: string; end: string }[] }> };
-  return j.calendars?.primary?.busy ?? [];
+  const j = (await res.json()) as { calendars?: Record<string, { errors?: unknown[]; busy?: { start: string; end: string }[] }> };
+  const primary = j.calendars?.primary;
+  // HTTP 200 でもカレンダー単位で取得に失敗することがある。
+  if (primary?.errors?.length || !Array.isArray(primary?.busy)) throw new Error("freebusy unavailable");
+  return primary.busy;
 }
 
 // トークンはURLではなく本文で送る（中継サーバーのログに残さない）

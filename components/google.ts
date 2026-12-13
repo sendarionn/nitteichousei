@@ -69,6 +69,10 @@ export function useGoogle() {
 
 export type GoogleApi = ReturnType<typeof useGoogle>;
 
+export function useBusy(google: GoogleApi, range: { min: Date; max: Date } | null): Busy[] {
+  return useBusyWindow(google, range)?.busy ?? [];
+}
+
 const DAY = 86400_000;
 const MAX_RANGE = 60 * DAY; // FreeBusy API に送る期間の上限（サーバー側の上限は62日）
 
@@ -76,7 +80,7 @@ const MAX_RANGE = 60 * DAY; // FreeBusy API に送る期間の上限（サーバ
 // - 取得済みの期間に収まる場合は再取得しない
 // - 前後に7日の余裕を持たせ、隣接する期間は取得範囲を広げて1回で取る
 // - 古いリクエストの応答で現在の表示を上書きしない
-export function useBusy(google: GoogleApi, range: { min: Date; max: Date } | null): Busy[] {
+export function useBusyWindow(google: GoogleApi, range: { min: Date; max: Date } | null) {
   const [data, setData] = useState<{ from: number; to: number; busy: Busy[] } | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -110,5 +114,5 @@ export function useBusy(google: GoogleApi, range: { min: Date; max: Date } | nul
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [status, min, max, fetchBusy]);
 
-  return data?.busy ?? [];
+  return status === "connected" ? data : null;
 }

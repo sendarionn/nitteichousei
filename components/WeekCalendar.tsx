@@ -157,7 +157,7 @@ const DayColumn = memo(
               aria-label={dayLabel}
               title={dayLabel}
             >
-              Googleカレンダーで詳細を確認
+              詳細
             </a>
           ))}
           {p.items.map((it) => {

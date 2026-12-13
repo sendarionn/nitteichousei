@@ -391,8 +391,9 @@ button:disabled { cursor: not-allowed; }
   font-size: 0.9rem;
 }
 .google-bar .notice { flex-basis: 100%; margin: 0; }
-.google-state { display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap; }
+.google-state { width: 100%; display: flex; gap: 4px 12px; align-items: center; flex-wrap: wrap; }
 .connect-button { padding: 8px; }
+.disconnect-button { background: transparent; color: var(--accent, var(--fg)); border-color: currentColor; font-weight: 600; }
 
 /* カレンダーと一覧表の切り替え。非表示側は配置を保ったまま隠し、スクロール位置を維持する */
 .view-switch { display: inline-flex; margin: 4px 0 8px; border: 1px solid var(--fg); border-radius: var(--radius); overflow: hidden; }

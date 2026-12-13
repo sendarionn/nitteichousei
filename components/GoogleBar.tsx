@@ -13,8 +13,8 @@ export function GoogleBar({ google, beforeLeave }: { google: GoogleApi; beforeLe
       {google.status === "connected" ? (
         <div className="google-state">
           <span>Googleカレンダーの予定を表示中（本人のみ）</span>
-          <button type="button" className="link" onClick={google.disconnect}>
-            連携を解除
+          <button type="button" className="secondary connect-button disconnect-button" onClick={google.disconnect}>
+            Googleカレンダーとの連携を解除
           </button>
         </div>
       ) : (

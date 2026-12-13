@@ -5,11 +5,18 @@ import { useEffect, useRef, useState } from "react";
 import { addDays, civilKey, civilOf, formatDuration, formatEventRange, formatTime, overlaps, zonedToUtc } from "@/lib/time.ts";
 import { DURATION_STEP, DURATIONS, MAX_FUTURE_MS, MAX_SLOTS } from "@/lib/validate.ts";
 import { allDayStartsInRange, intersectsRange, planAdd, rangeWindows, startsInRange } from "@/lib/range-select.ts";
-import { useBusy, useGoogle } from "./google.ts";
+import { busyCheckRanges } from "./candidateRange.ts";
+import { useBusyWindow, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { TrashIcon } from "./icons.tsx";
 import { WeekCalendar, type CalRange } from "./WeekCalendar.tsx";
 
+function toWindow({ start, end }: { start: string; end: string }): [number, number] {
+  return [Date.parse(start), Date.parse(end)];
+}
+
+const BUSY_MESSAGE = "Googleカレンダーの予定と重なるため追加できません";
+const CHECK_MESSAGE = "空き状況を確認できません。再試行するか、Googleカレンダーとの連携を解除してください";
 const DRAFT_KEY = "nc:draft";
 // 旧形式の下書きに含まれる description は読み捨てる
 type Draft = { title?: string; duration?: number; allDay?: boolean; starts?: string[] };
@@ -50,7 +57,9 @@ export function CreateForm() {
   const [drag, setDrag] = useState<CalRange | null>(null);
   const [range, setRange] = useState<{ min: Date; max: Date } | null>(null);
   const google = useGoogle();
-  const busy = useBusy(google, range);
+  const windowData = useBusyWindow(google, range);
+  const busy = windowData?.busy ?? [];
+  const busyWindows = busy.map(toWindow);
 
   useEffect(() => {
     setTz(Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC");
@@ -77,6 +86,19 @@ export function CreateForm() {
   const allDayEnd = (t: number) => zonedToUtc(addDays(civilOf(new Date(t), tz!), 1), 0, 0, tz!).getTime();
   const sorted = [...starts].sort((a, b) => a - b);
 
+  const endOf = (t: number) => allDay ? allDayEnd(t) : t + ms;
+
+  function blocked(t: number) {
+    if (google.status === "loading") return "連携状態を確認中です。少し待ってから選択してください";
+    if (google.status === "connected") {
+      if (!windowData || t < windowData.from || t >= windowData.to || endOf(t) > windowData.to) {
+        return google.notice ? CHECK_MESSAGE : "空き状況を確認中です。少し待ってから選択してください";
+      }
+      if (intersectsRange(t, endOf(t), busyWindows)) return BUSY_MESSAGE;
+    }
+    return null;
+  }
+
   function toggle(start: Date) {
     const t = allDay ? zonedToUtc(civilOf(start, tz!), 0, 0, tz!).getTime() : start.getTime();
     const hit = starts.find((s) => allDay ? civilKey(civilOf(new Date(s), tz!)) === civilKey(civilOf(new Date(t), tz!)) : t === s || (t > s && t < s + ms));
@@ -89,6 +111,8 @@ export function CreateForm() {
       setMessage("候補日時は1年先まで選択できます");
       return;
     }
+    const reason = blocked(t);
+    if (reason) return setMessage(reason);
     const conflict = !allDay ? starts.find((s) => overlaps(t, t + ms, s, s + ms)) : undefined;
     if (conflict !== undefined) {
       shake(formRef.current?.querySelector(`[data-item="${conflict}"]`));
@@ -101,17 +125,26 @@ export function CreateForm() {
 
   function dragPlan(r: CalRange) {
     const windows = rangeWindows(r, tz!);
-    if (r.originKey !== null) return { remove: starts.filter((t) => intersectsRange(t, allDay ? allDayEnd(t) : t + ms, windows)), add: [] as number[] };
-    if (allDay) {
-      const add = allDayStartsInRange(r, tz!).filter((t) => allDayEnd(t) > Date.now() && t <= Date.now() + MAX_FUTURE_MS && !starts.includes(t));
-      return { remove: [] as number[], add: add.slice(0, Math.max(0, MAX_SLOTS - starts.length)) };
+    if (r.originKey !== null) return { remove: starts.filter((t) => intersectsRange(t, endOf(t), windows)), add: [] as number[] };
+    let reason: string | null = null;
+    const candidates = allDay ? allDayStartsInRange(r, tz!) : startsInRange(r, duration, tz!);
+    const allowed: number[] = [];
+    for (const t of candidates) {
+      if (starts.includes(t)) continue;
+      const problem = blocked(t);
+      if (problem) reason = problem;
+      else allowed.push(t);
     }
-    const { add, overlap } = planAdd(starts, startsInRange(r, duration, tz!), ms, {
+    if (allDay) {
+      const add = allowed.filter((t) => allDayEnd(t) > Date.now() && t <= Date.now() + MAX_FUTURE_MS);
+      return { remove: [] as number[], add: add.slice(0, Math.max(0, MAX_SLOTS - starts.length)), reason };
+    }
+    const { add, overlap } = planAdd(starts, allowed, ms, {
       now: Date.now(),
       maxFutureMs: MAX_FUTURE_MS,
       maxSlots: MAX_SLOTS,
     });
-    return { remove: [] as number[], add, overlap };
+    return { remove: [] as number[], add, overlap, reason };
   }
 
   function commitRange(r: CalRange) {
@@ -119,7 +152,11 @@ export function CreateForm() {
     if (r.originKey === null && p.add.length > 0) usedDrag.current = true;
     setStarts(r.originKey !== null ? starts.filter((t) => !p.remove.includes(t)) : [...starts, ...p.add]);
     setDrag(null);
-    setMessage(p.overlap && !p.add.length ? "既存の候補と重なるため追加できません" : null);
+    if (p.reason === BUSY_MESSAGE && p.add.length) {
+      setMessage("Googleカレンダーの予定と重なる候補を除いて追加しました");
+    } else {
+      setMessage(p.reason ?? (p.overlap && !p.add.length ? "既存の候補と重なるため追加できません" : null));
+    }
   }
 
   async function submit(e: React.FormEvent) {
@@ -134,6 +171,19 @@ export function CreateForm() {
     if (starts.length === 0) return setError("候補日時を1つ以上選択してください");
     setSubmitting(true);
     try {
+      // 認証から復元した下書き・表示外の候補・選択後の予定変更も確認する。
+      if (google.status === "connected") {
+        for (const { from, to } of busyCheckRanges(sorted, endOf)) {
+          const latest = await google.fetchBusy(new Date(from), new Date(to));
+          if (!latest) throw new Error(CHECK_MESSAGE);
+          const windows = latest.map(toWindow);
+          const conflict = sorted.find((t) => intersectsRange(t, endOf(t), windows));
+          if (conflict !== undefined) {
+            const when = formatEventRange(new Date(conflict), new Date(endOf(conflict)), tz!, allDay);
+            throw new Error(`${when} はGoogleカレンダーの予定と重なります。候補を変更してください`);
+          }
+        }
+      }
       const r = await fetch("/api/events", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -192,7 +242,15 @@ export function CreateForm() {
           value={duration}
           disabled={allDay}
           style={{ "--duration-progress": durationPosition(duration) } as React.CSSProperties}
-          onChange={(e) => setDuration(Number(e.target.value))}
+          onChange={(e) => {
+            const next = Number(e.target.value);
+            if (next > duration && starts.some((t) => intersectsRange(t, t + next * 60000, busyWindows))) {
+              shake(e.currentTarget);
+              return setMessage("Googleカレンダーの予定と重なるため所要時間を延ばせません");
+            }
+            setDuration(next);
+            setMessage(null);
+          }}
         />
         <div className="duration-scale" aria-hidden>
           {durationMarks.map((minutes) => (
@@ -228,17 +286,17 @@ export function CreateForm() {
                 ...sorted.map((t) => ({
               key: String(t),
               start: new Date(t),
-              end: new Date(allDay ? allDayEnd(t) : t + ms),
+              end: new Date(endOf(t)),
               text: allDay ? "終日" : formatTime(new Date(t), tz),
               tone: "selected" as const,
               preview: p.remove.includes(t) ? ("remove" as const) : undefined,
               onClick: () => toggle(new Date(t)),
-              ariaLabel: `${formatEventRange(new Date(t), new Date(allDay ? allDayEnd(t) : t + ms), tz, allDay)} を候補から削除`,
+              ariaLabel: `${formatEventRange(new Date(t), new Date(endOf(t)), tz, allDay)} を候補から削除`,
                 })),
                 ...p.add.map((t) => ({
                   key: `ghost-${t}`,
                   start: new Date(t),
-                  end: new Date(allDay ? allDayEnd(t) : t + ms),
+                  end: new Date(endOf(t)),
                   text: allDay ? "終日" : formatTime(new Date(t), tz),
                   tone: "ghost" as const,
                 })),
@@ -253,11 +311,11 @@ export function CreateForm() {
             <ul className="slot-list">
               {sorted.map((t) => (
                 <li key={t}>
-                  <span>{formatEventRange(new Date(t), new Date(allDay ? allDayEnd(t) : t + ms), tz, allDay)}</span>
+                  <span>{formatEventRange(new Date(t), new Date(endOf(t)), tz, allDay)}</span>
                   <button
                     type="button"
                     className="icon-button plain"
-                    aria-label={`${formatEventRange(new Date(t), new Date(allDay ? allDayEnd(t) : t + ms), tz, allDay)} を削除`}
+                    aria-label={`${formatEventRange(new Date(t), new Date(endOf(t)), tz, allDay)} を削除`}
                     onClick={() => setStarts(starts.filter((s) => s !== t))}
                   >
                     <TrashIcon />
@@ -274,7 +332,7 @@ export function CreateForm() {
           {error}
         </p>
       )}
-      <button type="submit" className="primary" disabled={submitting}>
+      <button type="submit" className="primary" disabled={submitting || google.status === "loading"}>
         {submitting ? "作成中…" : "作成"}
       </button>
     </form>
