@@ -17,12 +17,7 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfRow }) 
   const best = bestSlotIds(t);
   const others = self ? ev.participants.filter((p) => p.id !== self.participantId) : ev.participants;
   if (!self && others.length === 0) return <p className="muted">まだ回答はありません</p>;
-  let answered = others.filter((p) => p.answered).length;
-  let unanswered = others.length - answered;
-  if (self?.participantId) {
-    if (self.answered) answered++;
-    else unanswered++;
-  }
+  const unanswered = others.filter((p) => !p.answered).length + (self?.participantId && !self.answered ? 1 : 0);
   // 自分の未回答（-）は、選択も保存済みの回答もない場合だけ
   const selfBlank = self && !self.answered && self.selected.size === 0;
   const slots = ev.slots.map((s) => ({
@@ -31,9 +26,7 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfRow }) 
   }));
   return (
     <>
-      <p className="meta">
-        回答 {answered}人{unanswered > 0 && ` ・ 未回答 ${unanswered}人`}
-      </p>
+      {unanswered > 0 && <p className="meta">未回答 {unanswered}人</p>}
       <div className="table-wrap">
         <table className="results">
           <thead>
