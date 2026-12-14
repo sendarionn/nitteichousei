@@ -42,6 +42,7 @@ function itemHeight(item: Pick<CalItem, "start" | "end">, pixels: number, row: n
 
 const STEP = 30; // 選択単位（分）
 const SLOTS = (24 * 60) / STEP;
+const SHOW_MONTH_PICKER = false;
 const TIME_W = 44; // 時刻目盛りの幅(px)
 const INITIAL_HOUR = 8;
 const CHUNK = 28; // 右端に近づいたときに追加する日数
@@ -419,6 +420,7 @@ export function WeekCalendar(props: {
   // スクロール中・スワイプ後のタップを選択として扱わない（キーボード操作は対象外）
   const down = useRef<{ x: number; y: number; blocked: boolean } | null>(null);
   const onPointerDownCapture = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest(".cal-corner")) return;
     // 日付選択を開いている間の押下は、日付選択を閉じる操作として扱い、候補の選択・範囲選択を始めない
     if (pickerOpenRef.current) {
       down.current = { x: e.clientX, y: e.clientY, blocked: true };
@@ -601,6 +603,7 @@ export function WeekCalendar(props: {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onClickCapture = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement).closest(".cal-corner")) return;
     // 日付選択を開いている間と、日付を押した操作に続く連続クリックは、候補の操作として扱わない
     const guard = guardCalendarClick({ pickerOpen: pickerOpenRef.current, afterPick: afterPick.current }, e.detail);
     afterPick.current = guard.afterPick;
@@ -713,43 +716,44 @@ export function WeekCalendar(props: {
   return (
     <div className={`cal${allDay ? " cal-all-day" : ""}${dragRect ? " cal-dragging" : ""}`}>
       {props.toolbar}
-      <div className="cal-nav">
-        <button type="button" className="secondary" onClick={() => goTo(dayDiff(start, today))}>
-          今日
-        </button>
-        <button
-          type="button"
-          ref={monthRef}
-          className="cal-month"
-          aria-expanded={pickerOpen}
-          aria-controls={pickerOpen ? pickerId : undefined}
-          aria-haspopup="dialog"
-          onClick={() => setPickerOpen((o) => !o)}
-        >
-          <span aria-live="polite">{monthLabel}</span>
-          <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden focusable={false}>
-            <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-          </svg>
-        </button>
-        {pickerOpen && (
-          <MonthPicker
-            id={pickerId}
-            min={start}
-            maxYear={maxYear}
-            today={today}
-            viewFrom={firstDay}
-            viewTo={lastDay}
-            toggleRef={monthRef}
-            onClose={closePicker}
-            onPick={(d, detail) => {
-              // マウス・タッチで選んだ場合は、続く連続クリックを背後の枠の操作として扱わない
-              afterPick.current = detail > 0;
-              goTo(dayDiff(start, d));
-              closePicker(true);
-            }}
-          />
-        )}
-      </div>
+      {SHOW_MONTH_PICKER ? (
+        <div className="cal-nav">
+          <button
+            type="button"
+            ref={monthRef}
+            className="cal-month"
+            aria-expanded={pickerOpen}
+            aria-controls={pickerOpen ? pickerId : undefined}
+            aria-haspopup="dialog"
+            onClick={() => setPickerOpen((o) => !o)}
+          >
+            <span aria-live="polite">{monthLabel}</span>
+            <svg viewBox="0 0 12 12" width="12" height="12" aria-hidden focusable={false}>
+              <path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </button>
+          {pickerOpen && (
+            <MonthPicker
+              id={pickerId}
+              min={start}
+              maxYear={maxYear}
+              today={today}
+              viewFrom={firstDay}
+              viewTo={lastDay}
+              toggleRef={monthRef}
+              onClose={closePicker}
+              onPick={(d, detail) => {
+                // マウス・タッチで選んだ場合は、続く連続クリックを背後の枠の操作として扱わない
+                afterPick.current = detail > 0;
+                goTo(dayDiff(start, d));
+                closePicker(true);
+              }}
+            />
+          )}
+        </div>
+      ) : (
+        <span className="visually-hidden" aria-live="polite">{monthLabel}</span>
+      )}
       <div className="cal-window">
         <div
           className="cal-scroll"
@@ -763,7 +767,9 @@ export function WeekCalendar(props: {
         >
           <div className="cal-inner" style={{ width: TIME_W + count * dayWidth }}>
             <div className="cal-timecol" style={{ width: TIME_W }}>
-              <div className="cal-corner" />
+              <div className="cal-corner">
+                <button type="button" onClick={() => goTo(dayDiff(start, today))}>今日</button>
+              </div>
               <div className="cal-times" style={{ height: slots * row }}>
                 {!allDay && Array.from({ length: 24 }, (_, h) => (
                   <div key={h} className="cal-time" style={{ top: h * 2 * row }}>

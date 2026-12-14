@@ -336,7 +336,6 @@ button:disabled { cursor: not-allowed; }
 .cal { border: 1px solid var(--line-strong); border-radius: var(--radius); margin: 8px 0 16px; min-width: 0; }
 .cal-nav { position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line-strong); }
 .cal-nav > * { white-space: nowrap; }
-.cal-nav .secondary { padding: 6px 12px; min-height: 40px; min-width: 44px; }
 /* 年月表示: 押すと日付選択を開く */
 .cal-month {
   order: 1;
@@ -449,7 +448,7 @@ button:disabled { cursor: not-allowed; }
 }
 .cal-all-day .cal-scroll { height: auto; }
 .cal-inner { display: flex; position: relative; }
-/* 時刻列全体を日付見出しより前に置き、交点は空の角セルで隠す。 */
+/* 時刻列全体を日付見出しより前に置き、交点は「今日」の角セルで隠す。 */
 .cal-timecol {
   position: sticky;
   left: 0;
@@ -465,6 +464,18 @@ button:disabled { cursor: not-allowed; }
   height: 34px;
   background: var(--bg);
   border-bottom: 1px solid var(--line-strong);
+}
+.cal-corner button {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  background: var(--subtle);
+  border: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  outline-offset: -3px;
 }
 .cal-times { position: relative; }
 .cal-time {
