@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { formatEventRange } from "@/lib/time.ts";
-import { bestSlotIds, type PublicEvent } from "@/lib/types.ts";
+import type { PublicEvent } from "@/lib/types.ts";
 
 // 保存前もカレンダーの選択を自分の行と合計に反映する
 export type SelfRow = {
@@ -15,12 +15,10 @@ type Props = {
   ev: PublicEvent;
   self: SelfRow;
   targetId?: string;
-  onTargetChange: (id: string) => void;
   busyIds: ReadonlySet<string>;
 };
 
-export function ResultsTable({ ev, self, targetId, onTargetChange, busyIds }: Props) {
-  const best = bestSlotIds(self.counts);
+export function ResultsTable({ ev, self, targetId, busyIds }: Props) {
   const others = ev.participants.filter((p) => p.id !== self.participantId);
   const wrap = useRef<HTMLDivElement>(null);
   const target = useRef<HTMLTableCellElement>(null);
@@ -52,25 +50,10 @@ export function ResultsTable({ ev, self, targetId, onTargetChange, busyIds }: Pr
               <th scope="col" aria-label="投票者" />
               {slots.map(({ id, when }) => {
                 const active = id === targetId;
-                const label = <When text={when} />;
                 return (
                   <th key={id} scope="col" ref={active ? target : null} className={active ? "calendar-target" : undefined}>
-                    {best.size > 1 && best.has(id) ? (
-                      <button
-                        type="button"
-                        className="calendar-option"
-                        aria-label={`${when} をGoogleカレンダーの登録先に選択`}
-                        aria-pressed={active}
-                        onClick={() => onTargetChange(id)}
-                      >
-                        {label}
-                      </button>
-                    ) : (
-                      <>
-                        {active && <span className="visually-hidden">登録先 </span>}
-                        {label}
-                      </>
-                    )}
+                    {active && <span className="visually-hidden">登録先 </span>}
+                    <When text={when} />
                     {busyIds.has(id) && <span className="sub">予定あり</span>}
                   </th>
                 );

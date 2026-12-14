@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { googleCalendarUrl } from "@/lib/calendar-links.ts";
 import { ResultsTable, type SelfRow } from "./ResultsTable.tsx";
 import { bestSlotIds, type PublicEvent } from "@/lib/types.ts";
@@ -17,13 +17,11 @@ type Props = {
 
 export function CalendarLinks({ ev, origin, self, google }: Props) {
   const { counts } = self;
-  const [selected, setSelected] = useState<string>();
   const leaders = useMemo(() => {
     const best = bestSlotIds(counts);
     return ev.slots.filter((s) => best.has(s.id));
   }, [counts, ev.slots]);
-  // 集計が変わった時も、リンク先は必ず現在の最多候補から決める。
-  const slot = leaders.find((s) => s.id === selected) ?? leaders[0];
+  const slot = leaders.length === 1 ? leaders[0] : undefined;
   const range = useMemo(() => candidateRange(leaders), [leaders]);
   const busy = useBusy(google, range);
   const viewed = useRef(false);
@@ -56,16 +54,15 @@ export function CalendarLinks({ ev, origin, self, google }: Props) {
         ev={ev}
         self={self}
         targetId={slot?.id}
-        onTargetChange={setSelected}
         busyIds={new Set(leaders.filter((s) => google.status === "connected" && isBusy(s, busy)).map((s) => s.id))}
       />
       {href ? (
         <a className="primary cal-add" href={href} onClick={count} target="_blank" rel="noopener noreferrer">
           Googleカレンダーに追加
         </a>
-      ) : (
+      ) : leaders.length === 0 ? (
         <p className="muted">まだ参加票がありません</p>
-      )}
+      ) : null}
     </>
   );
 }

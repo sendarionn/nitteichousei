@@ -96,6 +96,11 @@ const reg2 = async (eventId: string, body: unknown) => {
 };
 const reg = (body: unknown) => reg2(id, body);
 const a = await reg({ name: "佐藤", email: "sato@example.com", available: [s1, s3] });
+// 2候補が同率最多の間は登録対象を決めない。
+const tiedPage = await call("GET", `/e/${id}`);
+assert.equal(tiedPage.status, 200);
+assert.match(tiedPage.text, /class="results"/);
+assert.doesNotMatch(tiedPage.text, /calendar-target|calendar-option|Googleカレンダーに追加|まだ参加票がありません/);
 const b = await reg({ name: "鈴木", email: "" });
 const c = await reg({ name: "高橋", email: "takahashi@example.com" });
 const d = await reg({ name: "田中", available: [] });

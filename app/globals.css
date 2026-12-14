@@ -679,18 +679,6 @@ button.cal-point::after {
   color: var(--fg);
 }
 .results .calendar-target .sub { color: inherit; }
-.results .calendar-option {
-  background: transparent;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  padding: 0;
-  width: 100%;
-  min-height: 44px;
-  cursor: pointer;
-}
-.results .calendar-option[aria-pressed="false"] { text-decoration: underline; text-underline-offset: 3px; }
-.results .calendar-option:focus-visible { outline: 2px solid currentColor; }
 .cal-add { display: inline-flex; align-items: center; justify-content: center; margin: 0 0 12px; text-decoration: none; }
 /* トップ兼作成ページ: 導入をコンパクトにし、フォームを主役にする */
 .landing { margin: 0 auto; padding: 32px 0 0; text-align: center; }
