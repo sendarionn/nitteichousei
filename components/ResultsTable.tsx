@@ -83,7 +83,7 @@ export function ResultsTable({ ev, self, targetId, onTargetChange, busyIds }: Pr
             <tr className="totals">
               <th scope="row">合計</th>
               {slots.map(({ id }) => (
-                <td key={id}>
+                <td key={id} data-calendar-target={id === targetId || undefined}>
                   {best.has(id) && <span className="visually-hidden">最多 </span>}
                   <span className={best.has(id) ? "best-count" : undefined}>{t[id]}</span>
                 </td>
@@ -95,7 +95,7 @@ export function ResultsTable({ ev, self, targetId, onTargetChange, busyIds }: Pr
                 {!self.answered && <span className="sub">未回答</span>}
               </th>
               {slots.map(({ id }) => (
-                <Answer key={id} available={selfBlank ? null : self.selected.has(id)} />
+                <Answer key={id} target={id === targetId} available={selfBlank ? null : self.selected.has(id)} />
               ))}
             </tr>
             {others.map((p) => (
@@ -105,7 +105,7 @@ export function ResultsTable({ ev, self, targetId, onTargetChange, busyIds }: Pr
                   {!p.answered && <span className="sub">未回答</span>}
                 </th>
                 {slots.map(({ id }) => (
-                  <Answer key={id} available={p.answered ? p.available.includes(id) : null} />
+                  <Answer key={id} target={id === targetId} available={p.answered ? p.available.includes(id) : null} />
                 ))}
               </tr>
             ))}
@@ -116,10 +116,10 @@ export function ResultsTable({ ev, self, targetId, onTargetChange, busyIds }: Pr
   );
 }
 
-function Answer({ available }: { available: boolean | null }) {
-  if (available === null) return <td className="mark-none" aria-label="未回答">-</td>;
+function Answer({ available, target }: { available: boolean | null; target: boolean }) {
+  if (available === null) return <td data-calendar-target={target || undefined} className="mark-none" aria-label="未回答">-</td>;
   return (
-    <td className={available ? undefined : "mark-no"} aria-label={available ? "参加" : "不参加"}>
+    <td data-calendar-target={target || undefined} className={available ? undefined : "mark-no"} aria-label={available ? "参加" : "不参加"}>
       {available ? "○" : "×"}
     </td>
   );
