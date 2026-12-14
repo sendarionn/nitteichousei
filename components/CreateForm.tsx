@@ -20,6 +20,12 @@ const OVERLAP_MESSAGE = "既存の候補と重なるため追加できません"
 const CHECK_MESSAGE = "空き状況を確認できません。再試行するか、Googleカレンダーとの連携を解除してください";
 const DRAFT_KEY = "nc:draft";
 // 旧形式の下書きに含まれる description は読み捨てる
+const TITLE_LIMIT = 100;
+const TITLE_CHIPS = [
+  "飲み会", "食事", "ランチ", "会議", "打ち合わせ", "集合",
+  "旅行", "遊び", "勉強会", "面談", "定例", "イベント",
+];
+
 type Draft = { title?: string; duration?: number; allDay?: boolean; starts?: string[] };
 
 const minDuration = DURATIONS[0];
@@ -181,6 +187,14 @@ export function CreateForm() {
     }
   }
 
+  function updateTitle(value: string) {
+    setTitle(value);
+    if (titleMissing && value.trim()) {
+      setTitleMissing(false);
+      setError(null);
+    }
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -236,18 +250,22 @@ export function CreateForm() {
           id="title"
           ref={titleRef}
           value={title}
-          maxLength={100}
+          maxLength={TITLE_LIMIT}
           required
           aria-required="true"
           aria-invalid={titleMissing || undefined}
-          onChange={(e) => {
-            setTitle(e.target.value);
-            if (titleMissing && e.target.value.trim()) {
-              setTitleMissing(false);
-              setError(null);
-            }
-          }}
+          onChange={(e) => updateTitle(e.target.value)}
         />
+        <div className="title-chips">
+          {TITLE_CHIPS.map((word) => {
+            const next = title + (title && !/\s$/.test(title) ? " " : "") + word;
+            return (
+              <button key={word} type="button" disabled={next.length > TITLE_LIMIT} onClick={() => updateTitle(next)}>
+                {word}
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div className="phase-card duration-field" role="group" aria-labelledby="duration-label">
         <label id="duration-label" className="phase-title" htmlFor="duration">所要時間</label>

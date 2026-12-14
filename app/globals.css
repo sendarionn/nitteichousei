@@ -722,6 +722,23 @@ button.cal-point::after {
   font-size: 1.125rem;
   font-weight: 700;
 }
+.title-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.title-chips button {
+  min-height: 34px;
+  padding: 4px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--subtle);
+  font-size: 0.875rem;
+  touch-action: manipulation;
+}
+.title-chips button:disabled { color: var(--muted); background: var(--bg); }
+@media (pointer: coarse) {
+  .title-chips button { min-height: 44px; }
+}
+@media (hover: hover) {
+  .title-chips button:enabled:hover { border-color: var(--line-strong); }
+}
 .phase-card > .field:last-child { margin-bottom: 0; }
 .phase-card > .cal { margin-top: 0; }
 .phase-card .cal:last-child { margin-bottom: 0; }
