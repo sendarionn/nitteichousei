@@ -563,6 +563,23 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 }
 /* 選択済み: 非ヒートマップは反転、ヒートマップは細い内側の破線 */
 .cal-selected { background: var(--fg); color: var(--on-fg); border: 1px solid var(--fg); font-weight: 700; }
+/* 点の予定は時刻・人数・★を1行に収める。透明な部分も同じ候補として扱う。 */
+.cal-item.cal-point {
+  flex-direction: row;
+  align-items: center;
+  gap: 3px;
+  padding: 0 3px;
+  line-height: 1.1;
+  overflow: visible;
+}
+.cal-point .cal-item-text, .cal-point .cal-best-mark { flex: none; }
+.cal-point .cal-best-mark { position: static; order: 1; margin-left: auto; }
+button.cal-point::after {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto;
+  height: var(--row-height);
+}
 /* 最多候補は枠や太字を追加せず、項目内の★とヒートマップで示す */
 
 /* 選択中の候補 */

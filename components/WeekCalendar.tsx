@@ -35,6 +35,11 @@ export type CalItem = {
   ariaLabel?: string;
 };
 
+// 点の予定は開始位置に短く表示する。操作領域は1行分のままにする。
+function itemHeight(item: Pick<CalItem, "start" | "end">, pixels: number, row: number) {
+  return item.start.getTime() === item.end.getTime() ? Math.max(16, row / 2) : Math.max(row, pixels);
+}
+
 const STEP = 30; // 選択単位（分）
 const SLOTS = (24 * 60) / STEP;
 const TIME_W = 44; // 時刻目盛りの幅(px)
@@ -139,10 +144,11 @@ const DayColumn = memo(
           ))}
           {p.items.map((it) => {
             const top = px(it.start.getTime());
-            const height = Math.max(px(it.end.getTime()) - top, p.row);
-            const style = { top, height };
+            const height = itemHeight(it, px(it.end.getTime()) - top, p.row);
+            const style = { top, height, "--row-height": `${p.row}px` };
             const cls =
               `cal-item cal-${it.tone}` +
+              (height < p.row ? " cal-point" : "") +
               (ends.has(it.start.getTime()) ? " cal-adjacent" : "") +
               (it.heat !== undefined ? ` cal-heat cal-heat-${it.heat}` : "") +
               (it.preview ? ` cal-preview-${it.preview}` : "");
@@ -683,7 +689,7 @@ export function WeekCalendar(props: {
     const day = dayDiff(start, date);
     const midnight = zonedToUtc(date, 0, 0, tz).getTime();
     const top = allDay ? 0 : (item.start.getTime() - midnight) / 60000 / step * row;
-    const bottom = allDay ? row : Math.max(top + row, (item.end.getTime() - midnight) / 60000 / step * row);
+    const bottom = allDay ? row : top + itemHeight(item, (item.end.getTime() - item.start.getTime()) / 60000 / step * row, row);
     return { item, day, left: day * dayWidth, right: (day + 1) * dayWidth, top, bottom };
   }), [items, start, tz, allDay, dayWidth, step, row]);
 
