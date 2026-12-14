@@ -475,7 +475,7 @@ button:disabled { cursor: not-allowed; }
 .cal-direction-left, .cal-direction-right { top: 50%; translate: 0 -50%; }
 .cal-direction-left { left: 0; }
 .cal-direction-right { right: 2px; flex-direction: row-reverse; }
-.cal-direction-up, .cal-direction-down { left: 0; flex-direction: column; gap: 0; }
+.cal-direction-up, .cal-direction-down { left: 50%; translate: -50% 0; flex-direction: column; gap: 0; }
 .cal-direction-up { top: 3px; }
 .cal-direction-down { bottom: 3px; flex-direction: column-reverse; }
 .cal-scroll {
