@@ -732,6 +732,7 @@ button.cal-point::after {
   font-size: 0.875rem;
   touch-action: manipulation;
 }
+.title-chips button[aria-pressed="true"] { background: var(--fg); color: var(--on-fg); border-color: var(--fg); }
 .title-chips button:disabled { color: var(--muted); background: var(--bg); }
 @media (pointer: coarse) {
   .title-chips button { min-height: 44px; }

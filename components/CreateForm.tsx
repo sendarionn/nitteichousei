@@ -52,6 +52,7 @@ export function CreateForm() {
   const router = useRouter();
   const [tz, setTz] = useState<string | null>(null);
   const [title, setTitle] = useState("");
+  const [chip, setChip] = useState<{ word: string; start: number; spaced: boolean } | null>(null);
   const [titleMissing, setTitleMissing] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
   const usedDrag = useRef(false);
@@ -195,6 +196,22 @@ export function CreateForm() {
     }
   }
 
+  function editTitle(value: string) {
+    // チップの前後は自由に編集できる。語そのものを編集したら通常の文字列に戻す。
+    if (chip) {
+      const end = chip.start + chip.word.length;
+      if (!value.startsWith(title.slice(0, end))) {
+        if (value.endsWith(title.slice(chip.start))) {
+          const start = chip.start + value.length - title.length;
+          setChip({ ...chip, start, spaced: chip.spaced && value[start - 1] === " " });
+        } else {
+          setChip(null);
+        }
+      }
+    }
+    updateTitle(value);
+  }
+
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -254,13 +271,27 @@ export function CreateForm() {
           required
           aria-required="true"
           aria-invalid={titleMissing || undefined}
-          onChange={(e) => updateTitle(e.target.value)}
+          onChange={(e) => editTitle(e.target.value)}
         />
         <div className="title-chips">
           {TITLE_CHIPS.map((word) => {
-            const next = title + (title && !/\s$/.test(title) ? " " : "") + word;
+            const pressed = chip?.word === word;
+            const spaced = !chip && title.length > 0 && !/\s$/.test(title);
+            const prefix = chip ? "" : title + (spaced ? " " : "");
+            const next = chip && pressed
+              ? title.slice(0, chip.start - Number(chip.spaced)) + title.slice(chip.start + chip.word.length)
+              : prefix + word;
             return (
-              <button key={word} type="button" disabled={next.length > TITLE_LIMIT} onClick={() => updateTitle(next)}>
+              <button
+                key={word}
+                type="button"
+                aria-pressed={pressed}
+                disabled={next.length > TITLE_LIMIT}
+                onClick={() => {
+                  setChip(pressed ? null : { word, start: prefix.length, spaced });
+                  updateTitle(next);
+                }}
+              >
                 {word}
               </button>
             );
