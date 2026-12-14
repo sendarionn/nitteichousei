@@ -10,7 +10,6 @@ import { ANONYMOUS, restoreVote } from "./creds.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { ResultsTable } from "./ResultsTable.tsx";
-import { ViewSwitch } from "./ViewSwitch.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
 import type { CalRange } from "./WeekCalendar.tsx";
 import { heatLevel, intersectsRange, rangeWindows } from "@/lib/range-select.ts";
@@ -188,48 +187,37 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
       </section>
       <section className="phase-card" inert={!ready}>
         <h2 className="phase-title">参加できる日時を選択</h2>
-        <ViewSwitch
-          page="vote"
-          calendar={
-            <WeekCalendar
-              toolbar={<GoogleBar google={google} />}
-              tz={ev.timezone}
-              allDay={ev.allDay}
-              initialDate={new Date(ev.slots[0].start)}
-              busy={busy}
-              onRangeChange={(min, max) => setRange({ min, max })}
-              onRangePreview={setDrag}
-              onRangeCommit={commitRange}
-              items={ev.slots.map((s) => {
-                const on = selected.has(s.id);
-                const preview = drag ? rangeSelection(drag) : null;
-                const changing = preview?.ids.includes(s.id) && on !== preview.add;
-                const count = counts[s.id];
-                const conflict = connected && isBusy(s, busy);
-                const when = formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay);
-                return {
-                  key: s.id,
-                  start: new Date(s.start),
-                  end: new Date(s.end),
-                  text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
-                  sub: `${count}人${conflict ? "・予定あり" : ""}`,
-                  tone: on ? "selected" : "candidate",
-                  best: best.has(s.id),
-                  heat: heatLevel(count, Math.max(ev.participants.length, ...Object.values(counts))),
-                  preview: changing ? "change" : undefined,
-                  pressed: on,
-                  onClick: () => toggle(s.id),
-                  ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${best.has(s.id) ? "、最多" : ""}${conflict ? "、予定あり" : ""}`,
-                };
-              })}
-            />
-          }
-          table={
-            <ResultsTable
-              ev={ev}
-              self={{ participantId: ownId, selected, answered: ready, counts, onToggle: toggle }}
-            />
-          }
+        <WeekCalendar
+          toolbar={<GoogleBar google={google} />}
+          tz={ev.timezone}
+          allDay={ev.allDay}
+          initialDate={new Date(ev.slots[0].start)}
+          busy={busy}
+          onRangeChange={(min, max) => setRange({ min, max })}
+          onRangePreview={setDrag}
+          onRangeCommit={commitRange}
+          items={ev.slots.map((s) => {
+            const on = selected.has(s.id);
+            const preview = drag ? rangeSelection(drag) : null;
+            const changing = preview?.ids.includes(s.id) && on !== preview.add;
+            const count = counts[s.id];
+            const conflict = connected && isBusy(s, busy);
+            const when = formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay);
+            return {
+              key: s.id,
+              start: new Date(s.start),
+              end: new Date(s.end),
+              text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
+              sub: `${count}人${conflict ? "・予定あり" : ""}`,
+              tone: on ? "selected" : "candidate",
+              best: best.has(s.id),
+              heat: heatLevel(count, Math.max(ev.participants.length, ...Object.values(counts))),
+              preview: changing ? "change" : undefined,
+              pressed: on,
+              onClick: () => toggle(s.id),
+              ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${best.has(s.id) ? "、最多" : ""}${conflict ? "、予定あり" : ""}`,
+            };
+          })}
         />
 
         {status && (
@@ -244,7 +232,16 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
         )}
       </section>
 
-      <CalendarLinks ev={ev} origin={origin} counts={counts} google={google} />
+      <section className="phase-card">
+        <h2 className="phase-title">カレンダーに登録</h2>
+        <div inert={!ready}>
+          <ResultsTable
+            ev={ev}
+            self={{ participantId: ownId, selected, answered: ready, counts, onToggle: toggle }}
+          />
+        </div>
+        <CalendarLinks ev={ev} origin={origin} counts={counts} google={google} />
+      </section>
     </>
   );
 }

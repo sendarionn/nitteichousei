@@ -40,14 +40,7 @@ export function CalendarLinks({ ev, origin, counts, google }: Props) {
     }
     sendMetric("cal_add", "vote.google");
   }
-  if (!slot) {
-    return (
-      <section className="phase-card">
-        <h2 className="phase-title">カレンダーに登録</h2>
-        <p className="muted">まだ参加票がありません</p>
-      </section>
-    );
-  }
+  if (!slot) return <p className="muted">まだ参加票がありません</p>;
   const Row = leaders.length > 1 ? "label" : "div";
   const href = googleCalendarUrl({
     title: ev.title,
@@ -59,8 +52,7 @@ export function CalendarLinks({ ev, origin, counts, google }: Props) {
     timezone: ev.timezone,
   });
   return (
-    <section className="phase-card">
-      <h2 className="phase-title">カレンダーに登録</h2>
+    <>
       <fieldset className="calendar-choice-list">
         <legend className="visually-hidden">Googleカレンダーに追加する日時</legend>
         {leaders.map((s) => (
@@ -82,6 +74,6 @@ export function CalendarLinks({ ev, origin, counts, google }: Props) {
       <a className="primary cal-add" href={href} onClick={count} target="_blank" rel="noopener noreferrer">
         Googleカレンダーに追加
       </a>
-    </section>
+    </>
   );
 }

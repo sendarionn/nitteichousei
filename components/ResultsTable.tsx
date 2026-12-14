@@ -39,7 +39,7 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfRow }) 
         <table className="results">
           <thead>
             <tr>
-              <th scope="col">日時</th>
+              <th scope="col" aria-label="投票者" />
               {slots.map(({ id, when }) => (
                 <th key={id} scope="col"><When text={when} /></th>
               ))}

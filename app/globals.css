@@ -356,7 +356,7 @@ button:disabled { cursor: not-allowed; }
 .connect-button { padding: 8px; }
 .disconnect-button { font-weight: 600; }
 
-/* カレンダーと一覧表の切り替え。非表示側は配置を保ったまま隠し、スクロール位置を維持する */
+/* 利用状況の表示切り替え */
 .view-switch { display: inline-flex; margin: 4px 0 8px; border: 1px solid var(--fg); border-radius: var(--radius); overflow: hidden; }
 .view-switch button {
   min-height: 44px;
@@ -370,8 +370,6 @@ button:disabled { cursor: not-allowed; }
 }
 .view-switch button + button { border-left: 1px solid var(--fg); }
 .view-switch button.on { background: var(--fg); color: var(--on-fg); font-weight: 600; }
-.view-pane { position: relative; }
-.view-hidden { position: absolute; top: 0; left: 0; right: 0; height: 0; overflow: hidden; visibility: hidden; }
 
 /* カレンダー: 縦は時刻、横は日付が連続する。見出しと時刻目盛りは固定 */
 .cal { background: var(--bg); overflow: clip; border-radius: var(--radius); margin: 8px 0 16px; min-width: 0; }
@@ -643,8 +641,9 @@ button.cal-point::after {
   border-radius: var(--radius);
 }
 
-/* 集計表: 日時列を固定して横スクロール */
+/* 集計表: 見出し列を固定して横スクロール */
 .table-wrap {
+  margin-bottom: 20px;
   overflow-x: auto;
   background: var(--panel);
   border-radius: var(--radius);
@@ -666,6 +665,7 @@ button.cal-point::after {
 .results .when-time { display: block; }
 .results td { text-align: center; }
 .results .totals > * { background: var(--control); font-weight: 700; font-variant-numeric: tabular-nums; }
+.results .totals > * { border-block: 8px solid var(--panel); }
 .results .mark-no, .results .mark-none { color: var(--muted); }
 .results .sub { display: block; font-size: 0.7rem; font-weight: 400; color: var(--muted); }
 .results .self { padding: 4px; }
@@ -757,7 +757,6 @@ body:has(.event-heading) .site-header, .event-heading { text-align: center; }
   margin-top: 24px;
   .hint, .meta, .phase-card > .muted { text-align: center; }
   .google-bar, .vote-status { justify-content: center; }
-  .view-switch { display: flex; width: fit-content; margin-inline: auto; }
   .cal-add {
     width: min(100%, 320px);
     border-radius: 999px;
