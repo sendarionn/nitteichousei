@@ -1,6 +1,6 @@
 // 確定した予定をカレンダーへ登録するためのURLとICSを生成する
 
-import { civilKey, civilOf, type CivilDate } from "./time.ts";
+import { civilKey, civilOf } from "./time.ts";
 
 export type CalendarEvent = {
   uid: string;
@@ -36,12 +36,6 @@ export function googleCalendarUrl(ev: CalendarEvent): string {
     details: details(ev),
   });
   return `https://calendar.google.com/calendar/render?${q}`;
-}
-
-// 指定日の日表示を開くURL。日付はカレンダー列の日付（イベントのタイムゾーン）を渡す
-// 認証情報や参照元を含めない固定形式のURLとする
-export function googleCalendarDayUrl(c: CivilDate): string {
-  return `https://calendar.google.com/calendar/u/0/r/day/${c.y}/${c.m}/${c.d}`;
 }
 
 function outlookUrl(host: string, ev: CalendarEvent): string {

@@ -52,12 +52,14 @@ export function CreateForm() {
   const [duration, setDuration] = useState(60);
   const [allDay, setAllDay] = useState(false);
   const [starts, setStarts] = useState<number[]>([]);
+  const noticeRef = useRef<HTMLParagraphElement>(null);
   const [notice, setNotice] = useState<{ text: string } | null>(null);
   function setMessage(text: string | null) {
     setNotice(text ? { text } : null);
   }
   useEffect(() => {
     if (!notice) return;
+    if (notice.text === BUSY_MESSAGE) shake(noticeRef.current);
     const timer = window.setTimeout(() => setNotice(null), notice.text === OVERLAP_MESSAGE ? 2200 : 4000);
     return () => window.clearTimeout(timer);
   }, [notice]);
@@ -329,7 +331,7 @@ export function CreateForm() {
       </div>
 
       {notice && (
-        <p className="selection-alert" role="alert">
+        <p ref={noticeRef} className="selection-alert" role="alert">
           {notice.text}
         </p>
       )}

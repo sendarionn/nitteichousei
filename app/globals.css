@@ -600,32 +600,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   overflow: hidden;
 }
 .cal-busy span { padding: 1px 4px; background: var(--busy-label); }
-/* 「予定あり」の直下に重ねるGoogleカレンダーの確認リンク */
-.cal-busy-link {
-  position: absolute;
-  left: 4px;
-  right: 4px;
-  z-index: 3;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 6px 8px;
-  background: var(--bg);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  color: var(--fg);
-  font-size: 0.7rem;
-  font-weight: 600;
-  line-height: 1.25;
-  text-align: center;
-  text-decoration: none;
-  white-space: normal;
-  touch-action: manipulation;
-}
-@media (hover: hover) {
-  .cal-busy-link:hover { background: var(--fg); color: var(--on-fg); }
-}
-.cal-busy-link:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
 .cal-item {
   position: absolute;
   left: 3px;

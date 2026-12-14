@@ -12,7 +12,6 @@ import {
   type CivilDate,
 } from "@/lib/time.ts";
 import type { Busy } from "@/lib/types.ts";
-import { googleCalendarDayUrl } from "@/lib/calendar-links.ts";
 import { normalizeRect, rectToRange, type CellPos, type CellRect, type DayRange } from "@/lib/range-select.ts";
 import { alignIndex, offscreenCandidates, guardCalendarClick, startOfWeek } from "@/lib/calendar-nav.ts";
 import { MonthPicker } from "./MonthPicker.tsx";
@@ -98,26 +97,19 @@ const DayColumn = memo(
     const dayStart = zonedToUtc(p.day, 0, 0, p.tz).getTime();
     const dayEnd = zonedToUtc(addDays(p.day, 1), 0, 0, p.tz).getTime();
     const px = (t: number) => ((Math.min(Math.max(t, dayStart), dayEnd) - dayStart) / 60000 / p.step) * p.row;
-    // 確認リンクは予定時間の長さから独立した高さで「予定あり」の直下に置く
-    const coarse = p.row >= 44;
-    const linkH = coarse ? 48 : 44;
-    const dayH = p.slots * p.row;
     const busyBoxes = p.busy.map(([s, e]) => {
       const top = px(s);
       const height = Math.max(px(e) - top, 4);
-      const linkTop = Math.max(0, Math.min(top + Math.min(height, 20), dayH - linkH));
-      return { top, height, linkTop };
+      return { top, height };
     });
     const ends = new Set(p.items.filter((it) => it.end > it.start).map((it) => it.end.getTime()));
-    const dayUrl = busyBoxes.length > 0 ? googleCalendarDayUrl(p.day) : "";
-    const dayLabel = `Googleカレンダーで詳細を確認（${formatDay(p.day)}）`;
     return (
       <div className="cal-col" style={{ width: p.width }}>
         <div className={`cal-head${p.isToday ? " cal-today" : ""}`}>
           {formatDay(p.day)}
           {p.isToday && <span className="visually-hidden">（今日）</span>}
         </div>
-        <div className="cal-day" style={{ height: dayH }}>
+        <div className="cal-day" style={{ height: p.slots * p.row }}>
           {p.active &&
             Array.from({ length: p.slots }, (_, i) => {
               const start = zonedToUtc(p.day, Math.floor((i * p.step) / 60), (i * p.step) % 60, p.tz);
@@ -144,22 +136,6 @@ const DayColumn = memo(
             <div key={`b${i}`} className="cal-busy" style={{ top: b.top, height: b.height }}>
               {b.height >= 18 && <span>予定あり</span>}
             </div>
-          ))}
-          {/* 枠やボタンの中に入れず兄弟要素として置く。参照元は送らない */}
-          {busyBoxes.map((b, i) => (
-            <a
-              key={`l${i}`}
-              className="cal-busy-link"
-              href={dayUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              referrerPolicy="no-referrer"
-              style={{ top: b.linkTop, minHeight: linkH }}
-              aria-label={dayLabel}
-              title={dayLabel}
-            >
-              詳細
-            </a>
           ))}
           {p.items.map((it) => {
             const top = px(it.start.getTime());
@@ -542,7 +518,6 @@ export function WeekCalendar(props: {
   function startGesture(e: React.PointerEvent) {
     if (!rangeMode || !e.isPrimary || e.button !== 0 || gesture.current || !dayWidth) return;
     const t = e.target as HTMLElement;
-    if (t.closest("a")) return;
     const itemEl = t.closest<HTMLElement>("[data-item]");
     if (!itemEl && !(rangeMode === "cells" && t.closest("[data-cell]"))) return;
     const g: Gesture = {
