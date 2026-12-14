@@ -701,7 +701,7 @@ button.cal-point::after {
 .landing h1 { font-size: 1.75rem; margin: 0 0 4px; }
 .landing-form { margin-top: 24px; text-align: left; }
 
-/* 各カードの下に接続線を置き、候補一覧の有無にかかわらず作成ボタンまでつなぐ。 */
+/* 各カードの下に下向きの矢印を置き、候補一覧の有無にかかわらず作成ボタンまでつなぐ。 */
 .landing-form .phase-card {
   --connector-height: 32px;
   position: relative;
@@ -710,12 +710,14 @@ button.cal-point::after {
 .landing-form .phase-card::after {
   content: "";
   position: absolute;
-  top: calc(100% + 1px);
+  top: calc(100% + var(--connector-height) / 2 - 2px);
   left: 50%;
-  transform: translateX(-50%);
-  width: 2px;
-  height: var(--connector-height);
-  background: var(--line-strong);
+  transform: translate(-50%, -50%) rotate(45deg);
+  width: 10px;
+  height: 10px;
+  border: solid var(--line-strong);
+  border-width: 0 2px 2px 0;
+  opacity: 0.55;
   pointer-events: none;
 }
 .landing-form button[type="submit"] {
