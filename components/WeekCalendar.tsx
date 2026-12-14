@@ -376,9 +376,22 @@ export function WeekCalendar(props: {
     pendingIndex.current = null;
   }, [count, dayWidth]);
 
+  const todayIndex = dayDiff(start, today);
+  const [todayDirection, setTodayDirection] = useState<"left" | "right" | null>(null);
+  const updateTodayDirection = useCallback(() => {
+    const el = scrollRef.current;
+    if (!el || !dayWidth) return;
+    // 日付列が一部でも見えていれば隠す。固定の時刻列は表示幅に含めない。
+    const left = Math.round(todayIndex * dayWidth - el.scrollLeft);
+    const right = Math.round((todayIndex + 1) * dayWidth - el.scrollLeft);
+    setTodayDirection(right <= 0 ? "left" : left >= el.clientWidth - TIME_W ? "right" : null);
+  }, [todayIndex, dayWidth]);
+  useLayoutEffect(updateTodayDirection, [updateTodayDirection]);
+
   const onScroll = useCallback(() => {
     const el = scrollRef.current;
     if (!el || !dayWidth) return;
+    updateTodayDirection();
     lastScrollAt.current = Date.now();
     posRef.current = el.scrollLeft / dayWidth;
     const idx = Math.max(0, Math.round(posRef.current));
@@ -387,7 +400,7 @@ export function WeekCalendar(props: {
       setFirst(idx);
     }
     if (idx + visible > count - 14) setCount((c) => c + CHUNK);
-  }, [dayWidth, visible, count]);
+  }, [dayWidth, visible, count, updateTodayDirection]);
 
   function goTo(idx: number) {
     const el = scrollRef.current;
@@ -665,7 +678,6 @@ export function WeekCalendar(props: {
   const activeFrom = first - RENDER_MARGIN;
   const activeTo = first + visible + RENDER_MARGIN;
   // Tabキーの到達先: 最後にフォーカスした枠、なければ表示中の今日以降の最初の日の 8:00（今日なら現在以降）
-  const todayIndex = dayDiff(start, today);
   const defaultDay = Math.min(Math.max(first, todayIndex), first + visible - 1);
   const nowSlot = allDay ? 0 : Math.ceil((Date.now() - zonedToUtc(today, 0, 0, tz).getTime()) / 60000 / STEP);
   const defaultSlot =
@@ -768,7 +780,19 @@ export function WeekCalendar(props: {
           <div className="cal-inner" style={{ width: TIME_W + count * dayWidth }}>
             <div className="cal-timecol" style={{ width: TIME_W }}>
               <div className="cal-corner">
-                <button type="button" onClick={() => goTo(dayDiff(start, today))}>今日</button>
+                {todayDirection && (
+                  <button
+                    type="button"
+                    data-direction={todayDirection}
+                    aria-label="今日に移動"
+                    onClick={() => goTo(todayIndex)}
+                  >
+                    <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
+                      <path d="M1 6h10M6 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                    </svg>
+                    今日
+                  </button>
+                )}
               </div>
               <div className="cal-times" style={{ height: slots * row }}>
                 {!allDay && Array.from({ length: 24 }, (_, h) => (

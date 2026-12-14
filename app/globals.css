@@ -465,18 +465,21 @@ button:disabled { cursor: not-allowed; }
   background: var(--bg);
   border-bottom: 1px solid var(--line-strong);
 }
+.cal-corner { display: grid; padding: 2px; }
 .cal-corner button {
-  width: 100%;
-  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   background: var(--subtle);
-  border: 0;
-  font-size: 0.8rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  font-size: 0.75rem;
   font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  outline-offset: -3px;
+  outline-offset: -2px;
 }
+.cal-corner button[data-direction="left"] svg { transform: rotate(180deg); }
+.cal-corner button[data-direction="right"] { flex-direction: row-reverse; }
 .cal-times { position: relative; }
 .cal-time {
   position: absolute;
