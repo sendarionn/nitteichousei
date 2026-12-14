@@ -45,7 +45,7 @@ export function ReopenSchedule({ ev }: { ev: PublicEvent }) {
     }
   }
   return (
-    <div>
+    <div className="reopen">
       <button type="button" className="secondary" disabled={submitting} onClick={reopen}>
         {submitting ? "解除中…" : "確定を解除"}
       </button>

@@ -287,7 +287,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
   })();
 
   return (
-    <div className="event-phases">
+    <>
       <section className="phase-card">
         <h2 className="phase-title">参加できる日時を選択</h2>
         <ViewSwitch
@@ -412,6 +412,6 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
         </section>
       )}
       <ConfirmSchedule ev={ev} google={google} disabled={busyAction || save === "saving" || save === "error"} />
-    </div>
+    </>
   );
 }

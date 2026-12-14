@@ -29,8 +29,10 @@ export default async function EventPage({ params }: Props) {
 
   return (
     <>
-      <h1>{ev.title}</h1>
-      <TzNote tz={ev.timezone} />
+      <header className="event-heading">
+        <h1>{ev.title}</h1>
+        <TzNote tz={ev.timezone} />
+      </header>
 
       <div className="event-phases">
         <section className="phase-card">

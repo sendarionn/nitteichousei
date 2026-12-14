@@ -704,12 +704,11 @@ button.cal-point::after {
 
 /* 投票 */
 .vote-status { display: flex; gap: 4px 16px; align-items: center; flex-wrap: wrap; min-height: 44px; margin-top: 8px; font-size: 0.9rem; }
-.vote-status [role="status"] { margin-right: auto; }
 .vote-status .error { margin: 0; }
 .me details .field { margin-bottom: 0; }
 .me p { margin: 0 0 4px; overflow-wrap: anywhere; }
 .me-head { display: flex; align-items: center; gap: 8px; }
-.me-head p { margin: 0; flex: 1; min-width: 0; }
+.me-head p { margin: 0; min-width: 0; }
 .me details { margin-top: 12px; font-size: 0.9rem; }
 .me summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 
@@ -731,7 +730,6 @@ button.cal-point::after {
 .confirm-row input { width: 20px; height: 20px; accent-color: var(--fg); }
 .confirm-when { flex: 1; min-width: 10rem; }
 .confirm-count { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
-.confirmed .phase-title { background: var(--fg); color: var(--on-fg); }
 .confirmed .phase-title::before { content: "✓"; margin-right: 6px; }
 .confirmed-when { font-size: 1.3rem; font-weight: 700; margin: 4px 0; overflow-wrap: anywhere; }
 .cal-add { display: inline-flex; align-items: center; justify-content: center; margin: 0 0 12px; text-decoration: none; }
@@ -760,10 +758,6 @@ button.cal-point::after {
   position: relative;
   margin-bottom: var(--connector-height);
 }
-.landing-form .phase-title {
-  justify-content: center;
-  text-align: center;
-}
 .landing-form .phase-card::after {
   content: "";
   position: absolute;
@@ -787,7 +781,23 @@ button.cal-point::after {
 }
 
 /* 作成・日程調整の各操作を区切る共通カード */
-.event-phases { margin-top: 24px; }
+body:has(.event-heading) .site-header, .event-heading, .confirmed-when, .reopen { text-align: center; }
+.event-phases {
+  margin-top: 24px;
+  .hint, .meta, .phase-card > .muted { text-align: center; }
+  .actions, .cal-links, .google-bar, .me-head, .vote-status { justify-content: center; }
+  .view-switch { display: flex; width: fit-content; margin-inline: auto; }
+  .phase-card > button.primary, .cal-add, .register .primary, .reopen .secondary {
+    width: min(100%, 320px);
+    border-radius: 999px;
+    font-weight: 600;
+  }
+  .phase-card > button.primary, .cal-add {
+    display: block;
+    margin-inline: auto;
+    text-align: center;
+  }
+}
 .phase-card {
   --phase-padding: 20px;
   min-width: 0;
@@ -798,6 +808,8 @@ button.cal-point::after {
 }
 .phase-title {
   display: flex;
+  justify-content: center;
+  text-align: center;
   align-items: center;
   grid-column: 1 / -1;
   margin: 0 calc(-1 * var(--phase-padding)) 12px;
