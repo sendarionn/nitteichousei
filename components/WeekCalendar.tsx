@@ -788,7 +788,7 @@ export function WeekCalendar(props: {
                     onClick={() => goTo(todayIndex)}
                   >
                     <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true">
-                      <path d="M1 6h10M6 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" />
+                      <path d="M3 1.5 10 6 3 10.5Z" fill="currentColor" />
                     </svg>
                     今日
                   </button>

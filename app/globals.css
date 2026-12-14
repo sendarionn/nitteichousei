@@ -471,12 +471,13 @@ button:disabled { cursor: not-allowed; }
   align-items: center;
   justify-content: center;
   padding: 0;
-  background: var(--subtle);
-  border: 1px solid var(--line-strong);
+  background: var(--fg);
+  color: var(--on-fg);
+  border: 0;
   border-radius: 8px;
   font-size: 0.75rem;
   font-weight: 700;
-  outline-offset: -2px;
+  outline-offset: 0;
 }
 .cal-corner button[data-direction="left"] svg { transform: rotate(180deg); }
 .cal-corner button[data-direction="right"] { flex-direction: row-reverse; }
