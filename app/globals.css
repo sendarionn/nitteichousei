@@ -701,24 +701,30 @@ button.cal-point::after {
 .landing h1 { font-size: 1.75rem; margin: 0 0 4px; }
 .landing-form { margin-top: 24px; text-align: left; }
 
-/* 各カードの下に下向きの矢印を置き、候補一覧の有無にかかわらず作成ボタンまでつなぐ。 */
+/* 下向き矢印入りの帯で、候補一覧の有無にかかわらず作成ボタンまでつなぐ。 */
 .landing-form .phase-card {
   --connector-height: 32px;
   position: relative;
   margin-bottom: var(--connector-height);
 }
+.landing-form .phase-card::before,
 .landing-form .phase-card::after {
   content: "";
   position: absolute;
-  top: calc(100% + var(--connector-height) / 2 - 2px);
+  top: calc(100% + 1px);
   left: 50%;
-  transform: translate(-50%, -50%) rotate(45deg);
-  width: 10px;
-  height: 10px;
-  border: solid var(--line-strong);
-  border-width: 0 2px 2px 0;
-  opacity: 0.55;
+  transform: translateX(-50%);
+  width: 16px;
+  height: var(--connector-height);
   pointer-events: none;
+}
+.landing-form .phase-card::before {
+  background: var(--line);
+  opacity: 0.65;
+}
+.landing-form .phase-card::after {
+  background: var(--line-strong);
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 32'%3E%3Cpath d='M4 10l4 4 4-4M4 18l4 4 4-4' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
 }
 .landing-form button[type="submit"] {
   display: block;
