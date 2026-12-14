@@ -41,7 +41,7 @@ export const METRICS = {
   // 以下は画面の表示（コンポーネントの表示）ごとに1回だけ送る。分子と分母を同じ単位にする
   google_view: ["connected", "disconnected"], // Google連携が使える画面の表示（連携済みか）
   ui: ["shown.vote", "shown.admin", "switch.vote", "switch.admin"], // カレンダー・一覧表の切り替えの表示・一覧表への切り替え
-  cal_view: ["vote", "admin"], // 確定後のカレンダー登録ボタンの表示
+  cal_view: ["vote", "admin"], // カレンダー登録ボタンの表示
   cal_used: ["vote", "admin"], // そのうち1回以上押した
   cal_add: CAL_PROVIDERS.flatMap((p) => [`vote.${p}`, `admin.${p}`]), // カレンダー登録ボタンのクリック数（延べ）
   api: API_LABELS.flatMap((l) => ["2xx", "3xx", "4xx", "5xx"].map((c) => `${l}.${c}`)),

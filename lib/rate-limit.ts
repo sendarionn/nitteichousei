@@ -53,7 +53,6 @@ export const LIMITS = {
   update: { limit: 300, windowMs: 10 * MIN },
   read: { limit: 300, windowMs: 10 * MIN },
   admin: { limit: 120, windowMs: 10 * MIN },
-  confirm: { limit: 20, windowMs: 10 * MIN },
   remove: { limit: 20, windowMs: 10 * MIN },
   google: { limit: 120, windowMs: 10 * MIN },
   // IPごと・全リクエスト（ページ表示を含む。proxy.ts で適用）
@@ -61,7 +60,6 @@ export const LIMITS = {
   // イベントごと（IPを変えても同じイベントへの集中を抑える）
   eventRead: { limit: 3000, windowMs: 10 * MIN },
   eventRegister: { limit: 100, windowMs: 10 * MIN },
-  eventSchedule: { limit: 40, windowMs: 10 * MIN },
   eventWrite: { limit: 1500, windowMs: 10 * MIN },
   // サービス全体
   createEventGlobal: { limit: 200, windowMs: 60 * MIN },
@@ -99,7 +97,7 @@ export function limitKey(name: LimitName, key: string) {
 }
 
 // 書き込み系の共通制限: IP単位の操作別上限、イベント単位（指定時）、サービス全体
-export function limitWrite(req: Request, name: LimitName, event?: { id: string; limit: "eventRegister" | "eventWrite" | "eventSchedule" }) {
+export function limitWrite(req: Request, name: LimitName, event?: { id: string; limit: "eventRegister" | "eventWrite" }) {
   limitRequest(req, name);
   // 形式外のIDごとにカウンターを作らない（存在しないイベントは後段で404）
   if (event) limitKey(event.limit, /^[0-9A-Za-z]{12}$/.test(event.id) ? event.id : "invalid");

@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { AppUrlError, isCrossSiteWrite, parseAppUrl } from "../lib/app-url.ts";
 import { secureDbUrl } from "../lib/db-url.ts";
 import { expiredCookie, parseSavedState, pkceChallenge, safeReturnTo, stateCookieOptions, tokenCookieOptions } from "../lib/oauth.ts";
-import { InputError, MAX_FUTURE_MS, parseBusyRange, parseConfirm, parseIsoDate, parseNewEvent, parseParticipant } from "../lib/validate.ts";
+import { InputError, MAX_FUTURE_MS, parseBusyRange, parseIsoDate, parseNewEvent, parseParticipant } from "../lib/validate.ts";
 
 test("APP_URL: 本番は https のみ。ホスト名のみは https として扱い、ヘッダーからは決めない", () => {
   assert.equal(parseAppUrl("https://example.com", true), "https://example.com");
@@ -99,6 +99,4 @@ test("入力検証: 本文の型・ISO日時・1年先までの上限", () => {
   assert.equal(parseIsoDate("2026-12-15T01:00:00+09:00")?.toISOString(), "2026-12-14T16:00:00.000Z");
   assert.throws(() => parseBusyRange({ timeMin: "2026-12-01T00:00:00Z", timeMax: "2027-03-01T00:00:00Z" }), InputError);
   assert.throws(() => parseBusyRange({ timeMin: "x", timeMax: "2026-12-02T00:00:00Z" }), InputError);
-  assert.equal(parseConfirm({ slotId: "AbCdEfGhIjKlMnOp" }), "AbCdEfGhIjKlMnOp");
-  for (const b of [{ slotId: "x' or 1=1--" }, { slotId: 1 }, {}, []]) assert.throws(() => parseConfirm(b), InputError);
 });

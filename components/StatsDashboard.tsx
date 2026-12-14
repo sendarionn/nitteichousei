@@ -133,8 +133,6 @@ function Body({ d }: { d: PublicStats }) {
         <Card label="ページ閲覧（PV）" value={num(c.pv)} note="延べ表示回数。人数ではない" />
         <Card label="作成されたイベント" value={num(c.created)} />
         <Card label="投票した参加者" value={num(c.voters)} note="イベントごとの延べ人数" />
-        <Card label="確定済みイベント（作成日基準）" value={num(c.confirmed)} />
-        <RateCard label="日程確定率" r={e.confirmRate} min={min} note="期間内に作成されたイベントのうち、現時点で確定済み。最近作成された未確定のイベントを含む" />
         <RateCard label="投票のあったイベント" r={e.votedRate} min={min} note="期間内に作成されたイベントのうち、1人以上が回答" />
       </div>
 
@@ -144,12 +142,11 @@ function Body({ d }: { d: PublicStats }) {
           <Series title="ページ閲覧（PV）" keys={d.series.keys} values={d.series.pv} />
           <Series title="作成されたイベント" keys={d.series.keys} values={d.series.created} />
           <Series title="投票した参加者" keys={d.series.keys} values={d.series.voters} />
-          <Series title="確定済みイベント（作成日基準）" keys={d.series.keys} values={d.series.confirmed} />
         </div>
       </section>
 
       <section>
-        <h2>作成 → 投票 → 確定</h2>
+        <h2>作成 → 投票</h2>
         <p className="hint">期間内に作成されたイベント（削除・保存期間切れのイベントを含む）。状態は集計時点のもの</p>
         {e.funnel.status === "ok" ? <Bars b={e.funnel} unit="件" base={e.funnel.total} min={min} /> : <Unavailable status={e.funnel.status} min={min} />}
       </section>
@@ -161,7 +158,6 @@ function Body({ d }: { d: PublicStats }) {
           <Histogram title="参加者数（回答者）" b={e.participants} min={min} />
           <Histogram title="候補数" b={e.slots} min={min} />
           <Histogram title="所要時間（終日を除く）" b={e.duration} min={min} />
-          <Histogram title="作成から確定まで" b={e.timeToConfirm} min={min} />
         </div>
         <ul className="stats-bars">
           <RateRow label="終日イベントの割合" unit="終日イベント ÷ 作成されたイベント" r={e.allDayRate} min={min} />

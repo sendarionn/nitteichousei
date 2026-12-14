@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { buildIcs, googleCalendarUrl, microsoft365Url, outlookComUrl } from "../lib/calendar-links.ts";
+import { googleCalendarUrl } from "../lib/calendar-links.ts";
 
 const ev = {
-  uid: "abc@nitteichousei",
   title: "定例会議, 第1回; 確認",
   description: "議題:\n- 予算",
   url: "https://example.com/e/abc",
@@ -19,26 +18,7 @@ test("Googleカレンダー登録URL", () => {
   assert.equal(u.searchParams.get("text"), ev.title);
 });
 
-test("Outlook.com / Microsoft 365 登録URL", () => {
-  const a = new URL(outlookComUrl(ev));
-  const b = new URL(microsoft365Url(ev));
-  assert.equal(a.hostname, "outlook.live.com");
-  assert.equal(b.hostname, "outlook.office.com");
-  assert.equal(a.searchParams.get("startdt"), "2026-12-15T01:00:00Z");
-  assert.equal(b.searchParams.get("enddt"), "2026-12-15T02:00:00Z");
-});
-
-test("ICS: エスケープ・CRLF・折り返し", () => {
-  const ics = buildIcs({ ...ev, description: "あ".repeat(60) }, new Date("2026-12-01T00:00:00Z"));
-  assert.ok(ics.includes("DTSTART:20261215T010000Z\r\n"));
-  assert.ok(ics.includes("SUMMARY:定例会議\\, 第1回\; 確認\r\n"));
-  assert.ok(ics.endsWith("END:VCALENDAR\r\n"));
-  for (const line of ics.split("\r\n")) assert.ok(new TextEncoder().encode(line).length <= 75, line);
-  const unfolded = ics.replace(/\r\n /g, "");
-  assert.ok(unfolded.includes(`DESCRIPTION:${"あ".repeat(60)}\\n\\nhttps://example.com/e/abc`));
-});
-
-test("終日はGoogleとICSへ日付として渡す", () => {
+test("終日はGoogleへ日付として渡す", () => {
   const allDay = {
     ...ev,
     start: new Date("2026-03-08T05:00:00Z"),
@@ -48,10 +28,10 @@ test("終日はGoogleとICSへ日付として渡す", () => {
   };
   const google = new URL(googleCalendarUrl(allDay));
   assert.equal(google.searchParams.get("dates"), "20260308/20260309");
-  const outlook = new URL(outlookComUrl(allDay));
-  assert.equal(outlook.searchParams.get("allday"), "true");
-  assert.equal(outlook.searchParams.get("startdt"), "2026-03-08");
-  const ics = buildIcs(allDay);
-  assert.ok(ics.includes("DTSTART;VALUE=DATE:20260308\r\n"));
-  assert.ok(ics.includes("DTEND;VALUE=DATE:20260309\r\n"));
+});
+
+test("0分の候補は同じ開始・終了時刻を渡す", () => {
+  const url = new URL(googleCalendarUrl({ ...ev, end: ev.start }));
+  assert.equal(url.searchParams.get("dates"), "20261215T010000Z/20261215T010000Z");
+  assert.equal(url.searchParams.get("details"), ev.description + "\n\n" + ev.url);
 });

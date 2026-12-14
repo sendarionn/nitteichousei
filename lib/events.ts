@@ -19,9 +19,7 @@ type EventRow = {
   duration_minutes: number;
   all_day: boolean;
   timezone: string;
-  status: "open" | "confirmed";
   version: number;
-  confirmed_slot_id: string | null;
 };
 
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
@@ -143,15 +141,15 @@ async function loadEvent(q: Query, row: EventRow): Promise<PublicEvent> {
     durationMinutes: row.duration_minutes,
     allDay: row.all_day,
     timezone: row.timezone,
-    status: row.status,
+    status: "open",
     version: row.version,
-    confirmedSlotId: row.confirmed_slot_id,
+    confirmedSlotId: null,
     slots: slots.map((s) => ({ id: s.id, start: iso(s.start_at), end: iso(s.end_at) })),
     participants: participants.map((p) => toParticipant(p, rowsByP.get(p.id) ?? [])),
   };
 }
 
-const EVENT_COLS = `id, title, description, duration_minutes, all_day, timezone, status, confirmed_slot_id, version`;
+const EVENT_COLS = `id, title, description, duration_minutes, all_day, timezone, version`;
 
 export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
   if (!EVENT_ID_RE.test(id)) return null;
@@ -175,14 +173,14 @@ async function slotIdsOf(q: Query, eventId: string): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-// 同じ行を先にロックしてから、表示時の日程の版を照合。解除後も古い操作は再利用できない。
-async function lockEvent(q: Query, id: string, version: number, expected?: EventRow["status"]) {
+// 同じ行を先にロックしてから、表示時の版を照合。旧イベントの確定状態は投票を制限しない。
+async function lockEvent(q: Query, id: string, version: number) {
   if (!EVENT_ID_RE.test(id)) throw new NotFoundError();
-  const [ev] = await q<Pick<EventRow, "status" | "version">>(
-    `select status, version from events where id = $1 and ${ACTIVE_EVENT} for update`, [id],
+  const [ev] = await q<Pick<EventRow, "version">>(
+    `select version from events where id = $1 and ${ACTIVE_EVENT} for update`, [id],
   );
   if (!ev) throw new NotFoundError();
-  if (ev.version !== version || (expected && ev.status !== expected)) {
+  if (ev.version !== version) {
     throw new ConflictError("日程の状態が変わりました。ページを再読み込みしてください");
   }
 }
@@ -214,7 +212,7 @@ export async function addParticipant(eventId: string, input: ParticipantInput, v
   const editToken = newSecretToken();
   const d = await db();
   await d.tx(async (q) => {
-    await lockEvent(q, eventId, version, "open");
+    await lockEvent(q, eventId, version);
     const [c] = await q<{ n: number; recent: number }>(
       `select count(*)::int as n, count(*) filter (where created_at > now() - interval '10 minutes')::int as recent
        from participants where event_id = $1`,
@@ -269,7 +267,7 @@ type WriteVersions = { version: number; revision: number };
 export async function updateParticipant(eventId: string, participantId: string, token: string, input: ParticipantInput, { version, revision }: WriteVersions) {
   const d = await db();
   return d.tx(async (q) => {
-    await lockEvent(q, eventId, version, "open");
+    await lockEvent(q, eventId, version);
     await authParticipant(q, eventId, participantId, token, revision);
     let firstAnswer = false;
     if (input.name !== undefined) await q(`update participants set name = $1 where id = $2`, [input.name, participantId]);
@@ -283,25 +281,7 @@ export async function updateParticipant(eventId: string, participantId: string, 
   });
 }
 
-// null は確定解除。候補・回答・保存期限は変更しない。
-export async function changeSchedule(id: string, version: number, slotId: string | null) {
-  const d = await db();
-  await d.tx(async (q) => {
-    await lockEvent(q, id, version, slotId ? "open" : "confirmed");
-    if (slotId && !(await q("select 1 from slots where id = $1 and event_id = $2", [slotId, id])).length) {
-      throw new NotFoundError();
-    }
-    await q(
-      `update events set status = $2, confirmed_slot_id = $3,
-       confirmed_at = case when $3::text is null then null else clock_timestamp() end,
-       version = version + 1 where id = $1`,
-      [id, slotId ? "confirmed" : "open", slotId],
-    );
-    await refreshEventStats(q, id);
-  });
-}
-
-// 参加者本人による回答の削除（編集トークンで本人確認）。確定後も削除できる
+// 参加者本人による回答の削除（編集トークンで本人確認）
 export async function deleteParticipant(eventId: string, participantId: string, token: string, { version, revision }: WriteVersions) {
   const d = await db();
   await d.tx(async (q) => {

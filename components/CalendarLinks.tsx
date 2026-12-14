@@ -1,43 +1,67 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import type { CalendarLinks as Links } from "@/lib/confirmed.ts";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { googleCalendarUrl } from "@/lib/calendar-links.ts";
+import { formatEventRange } from "@/lib/time.ts";
+import { bestSlotIds, type PublicEvent } from "@/lib/types.ts";
+import { candidateRange, isBusy } from "./candidateRange.ts";
+import { useBusy, type GoogleApi } from "./google.ts";
 import { sendMetric } from "./metrics.ts";
 
-const attrs = (l: Links[number]) => (l.download ? { download: "" } : { target: "_blank", rel: "noopener noreferrer" });
+type Props = {
+  ev: PublicEvent;
+  origin: string;
+  counts: Record<string, number>;
+  google: GoogleApi;
+};
 
-// source: 表示している画面。利用状況として、表示ごとに「表示」と「1回以上押した」を1回ずつ、クリック数は押すたびに数える
-export function CalendarLinks({ links, source }: { links: Links; source: "vote" | "admin" }) {
-  const main = links.filter((l) => l.primary);
-  const rest = links.filter((l) => !l.primary);
+export function CalendarLinks({ ev, origin, counts, google }: Props) {
+  const [selected, setSelected] = useState(ev.slots[0]?.id);
+  const slot = ev.slots.find((s) => s.id === selected);
+  const best = bestSlotIds(counts);
+  const range = useMemo(() => candidateRange(ev.slots), [ev.slots]);
+  const busy = useBusy(google, range);
   const used = useRef(false);
   useEffect(() => {
-    sendMetric("cal_view", source);
-  }, [source]);
-  const count = (l: Links[number]) => () => {
+    sendMetric("cal_view", "vote");
+  }, []);
+  function count() {
     if (!used.current) {
       used.current = true;
-      sendMetric("cal_used", source);
+      sendMetric("cal_used", "vote");
     }
-    sendMetric("cal_add", `${source}.${l.id}`);
-  };
+    sendMetric("cal_add", "vote.google");
+  }
+  if (!slot) return null;
+  const href = googleCalendarUrl({
+    title: ev.title,
+    description: ev.description,
+    url: `${origin}/e/${ev.id}`,
+    start: new Date(slot.start),
+    end: new Date(slot.end),
+    allDay: ev.allDay,
+    timezone: ev.timezone,
+  });
   return (
     <section className="phase-card">
       <h2 className="phase-title">カレンダーに登録</h2>
-      {main.map((l) => (
-        <a key={l.id} className="primary cal-add" href={l.href} onClick={count(l)} {...attrs(l)}>
-          {l.label}
-        </a>
-      ))}
-      <ul className="cal-links">
-        {rest.map((l) => (
-          <li key={l.id}>
-            <a href={l.href} onClick={count(l)} {...attrs(l)}>
-              {l.label}
-            </a>
-          </li>
+      <fieldset className="calendar-choice-list">
+        <legend className="visually-hidden">Googleカレンダーに追加する日時</legend>
+        {ev.slots.map((s) => (
+          <label key={s.id} className={`calendar-choice-row${selected === s.id ? " on" : ""}`}>
+            <input type="radio" name="calendar-slot" checked={selected === s.id} onChange={() => setSelected(s.id)} />
+            <span className="calendar-choice-when">
+              {best.has(s.id) && <span aria-label="最多">★ </span>}
+              {formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay)}
+              {google.status === "connected" && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
+            </span>
+            <span className="calendar-choice-count">{counts[s.id]}人</span>
+          </label>
         ))}
-      </ul>
+      </fieldset>
+      <a className="primary cal-add" href={href} onClick={count} target="_blank" rel="noopener noreferrer">
+        Googleカレンダーに追加
+      </a>
     </section>
   );
 }

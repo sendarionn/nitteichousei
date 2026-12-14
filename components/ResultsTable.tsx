@@ -15,7 +15,7 @@ export type SelfColumn = {
 // self を渡すと、日時・参加人数に続けて自分の列を置き、セルの押下で参加・不参加を切り替える
 export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfColumn }) {
   const t = self ? self.counts : tally(ev);
-  const best = ev.status === "open" ? bestSlotIds(t) : new Set<string>();
+  const best = bestSlotIds(t);
   const others = self ? ev.participants.filter((p) => p.id !== self.participantId) : ev.participants;
   if (!self && others.length === 0) return <p className="muted">まだ回答はありません</p>;
   let answered = others.filter((p) => p.answered).length;
@@ -58,13 +58,11 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfColumn 
           <tbody>
             {ev.slots.map((s) => {
               const isBest = best.has(s.id);
-              const isConfirmed = ev.confirmedSlotId === s.id;
               const when = formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay);
               const on = self?.selected.has(s.id) ?? false;
               return (
-                <tr key={s.id} className={isBest || isConfirmed ? "best" : undefined}>
+                <tr key={s.id} className={isBest ? "best" : undefined}>
                   <th scope="row" className="sticky">
-                    {isConfirmed && <span className="tag">確定</span>}
                     {isBest && <span aria-label="最多">★ </span>}
                     <When text={when} />
                   </th>

@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatEventRange, formatTime } from "@/lib/time.ts";
 import { tallyWithOwn, type PublicEvent } from "@/lib/types.ts";
 import { isBusy } from "./candidateRange.ts";
-import { ConfirmSchedule } from "./Schedule.tsx";
+import { CalendarLinks } from "./CalendarLinks.tsx";
 import { CopyField } from "./CopyField.tsx";
 import { clearCreds, editUrl, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
 import { useBusy, useGoogle } from "./google.ts";
@@ -24,8 +24,21 @@ async function errorOf(r: Response, fallback: string) {
   return (j as { error?: string }).error ?? fallback;
 }
 
-export function VoteForm({ ev }: { ev: PublicEvent }) {
+export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
   const router = useRouter();
+  // 同じページの再取得では、入力中の名前・自分の選択・登録用の候補を維持する。
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === "visible") router.refresh();
+    };
+    const timer = window.setInterval(refresh, 30_000);
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [router]);
+
   const [creds, setCreds] = useState<Creds | null>(null);
   const [registeredName, setRegisteredName] = useState("");
   const [name, setName] = useState("");
@@ -411,7 +424,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
           )}
         </section>
       )}
-      <ConfirmSchedule ev={ev} google={google} disabled={busyAction || save === "saving" || save === "error"} />
+      <CalendarLinks ev={ev} origin={origin} counts={counts} google={google} />
     </>
   );
 }

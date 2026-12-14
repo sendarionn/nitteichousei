@@ -218,7 +218,7 @@ test("公開統計: 定義どおりの分子・分母、同じイベント集合
   assert.deepEqual(s.series.pv, [8, 2]);
   assert.deepEqual(s.events.confirmRate, { status: "ok", num: 4, den: 12, rate: 4 / 12 });
   assert.deepEqual(s.events.votedRate, { status: "ok", num: 12, den: 12, rate: 1 });
-  assert.deepEqual(s.events.funnel.items!.map((c) => c.count), [12, 12, 4]);
+  assert.deepEqual(s.events.funnel.items!.map((c) => c.count), [12, 12]);
   assert.equal(s.events.timeToConfirm.status, "few"); // 確定4件
   assert.equal(s.events.participants.status, "ok");
   const f = Object.fromEntries(s.features.map((x) => [x.key, x.rate]));

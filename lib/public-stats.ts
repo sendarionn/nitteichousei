@@ -204,7 +204,6 @@ export function buildPublicStats(input: {
             items: [
               { label: "作成", count: ev.total },
               { label: "投票あり", count: ev.voted },
-              { label: "確定", count: ev.confirmed },
             ],
           };
 
@@ -241,8 +240,8 @@ export function buildPublicStats(input: {
     },
     {
       key: "cal_add",
-      label: "確定後のカレンダー登録",
-      unit: "登録ボタンを1回以上押した表示 ÷ 登録ボタンの表示（確定後の日程調整ページ）",
+      label: "カレンダー登録",
+      unit: "登録ボタンを1回以上押した表示 ÷ 登録ボタンの表示（日程調整ページ）",
       rate: rate(sum("cal_used"), sum("cal_view")),
     },
   ];

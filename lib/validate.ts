@@ -113,13 +113,6 @@ export function parseBusyRange(body: unknown): { min: Date; max: Date } {
   return { min, max };
 }
 
-// 確定する候補
-export function parseConfirm(body: unknown): string {
-  const b = obj(body);
-  if (typeof b.slotId !== "string" || !ROW_ID_RE.test(b.slotId)) throw new InputError("確定する日時を選択してください");
-  return b.slotId;
-}
-
 // 旧クライアントの回答は、まだ一度も状態遷移していないイベントのみ受け付ける。
 export function writeVersions(req: Request) {
   return { version: readVersion(req.headers.get("x-event-version")), revision: readVersion(req.headers.get("x-response-revision")) };
@@ -129,12 +122,4 @@ function readVersion(header: string | null) {
   const v = header ?? "0";
   if (!/^\d{1,10}$/.test(v)) throw new InputError("更新番号が不正です");
   return Number(v);
-}
-
-export function parseSchedule(body: unknown) {
-  const { action, version } = obj(body);
-  if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0) throw new InputError("更新番号が不正です");
-  if (action === "confirm") return { version, slotId: parseConfirm(body) };
-  if (action === "reopen") return { version, slotId: null };
-  throw new InputError("操作が不正です");
 }
