@@ -9,7 +9,6 @@ import { CalendarLinks } from "./CalendarLinks.tsx";
 import { ANONYMOUS, restoreVote } from "./creds.ts";
 import { useBusy, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
-import { ResultsTable } from "./ResultsTable.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
 import type { CalRange } from "./WeekCalendar.tsx";
 import { heatLevel, intersectsRange, rangeWindows } from "@/lib/range-select.ts";
@@ -234,8 +233,12 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
 
       <section className="phase-card">
         <h2 className="phase-title">カレンダーに登録</h2>
-        <ResultsTable ev={ev} self={{ participantId: ownId, selected, answered: ready, counts }} />
-        <CalendarLinks ev={ev} origin={origin} counts={counts} google={google} />
+        <CalendarLinks
+          ev={ev}
+          origin={origin}
+          google={google}
+          self={{ participantId: ownId, selected, answered: ready, counts }}
+        />
       </section>
     </>
   );

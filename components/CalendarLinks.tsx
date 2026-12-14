@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { googleCalendarUrl } from "@/lib/calendar-links.ts";
-import { formatEventRange } from "@/lib/time.ts";
+import { ResultsTable, type SelfRow } from "./ResultsTable.tsx";
 import { bestSlotIds, type PublicEvent } from "@/lib/types.ts";
 import { candidateRange, isBusy } from "./candidateRange.ts";
 import { useBusy, type GoogleApi } from "./google.ts";
@@ -11,11 +11,12 @@ import { sendMetric } from "./metrics.ts";
 type Props = {
   ev: PublicEvent;
   origin: string;
-  counts: Record<string, number>;
+  self: SelfRow;
   google: GoogleApi;
 };
 
-export function CalendarLinks({ ev, origin, counts, google }: Props) {
+export function CalendarLinks({ ev, origin, self, google }: Props) {
+  const { counts } = self;
   const [selected, setSelected] = useState<string>();
   const leaders = useMemo(() => {
     const best = bestSlotIds(counts);
@@ -40,9 +41,7 @@ export function CalendarLinks({ ev, origin, counts, google }: Props) {
     }
     sendMetric("cal_add", "vote.google");
   }
-  if (!slot) return <p className="muted">まだ参加票がありません</p>;
-  const Row = leaders.length > 1 ? "label" : "div";
-  const href = googleCalendarUrl({
+  const href = slot && googleCalendarUrl({
     title: ev.title,
     description: ev.description,
     url: `${origin}/e/${ev.id}`,
@@ -53,27 +52,20 @@ export function CalendarLinks({ ev, origin, counts, google }: Props) {
   });
   return (
     <>
-      <fieldset className="calendar-choice-list">
-        <legend className="visually-hidden">Googleカレンダーに追加する日時</legend>
-        {leaders.map((s) => (
-          <Row key={s.id} className={`calendar-choice-row${slot.id === s.id ? " on" : ""}`}>
-            {leaders.length > 1 && (
-              <input type="radio" name="calendar-slot" checked={slot.id === s.id} onChange={() => setSelected(s.id)} />
-            )}
-            <span className="calendar-choice-when">
-              {formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay)}
-              {google.status === "connected" && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
-            </span>
-            <span className="best-count">
-              <span className="visually-hidden">最多 </span>
-              {counts[s.id]}人
-            </span>
-          </Row>
-        ))}
-      </fieldset>
-      <a className="primary cal-add" href={href} onClick={count} target="_blank" rel="noopener noreferrer">
-        Googleカレンダーに追加
-      </a>
+      <ResultsTable
+        ev={ev}
+        self={self}
+        targetId={slot?.id}
+        onTargetChange={setSelected}
+        busyIds={new Set(leaders.filter((s) => google.status === "connected" && isBusy(s, busy)).map((s) => s.id))}
+      />
+      {href ? (
+        <a className="primary cal-add" href={href} onClick={count} target="_blank" rel="noopener noreferrer">
+          Googleカレンダーに追加
+        </a>
+      ) : (
+        <p className="muted">まだ参加票がありません</p>
+      )}
     </>
   );
 }

@@ -1,5 +1,6 @@
+import { useEffect, useRef } from "react";
 import { formatEventRange } from "@/lib/time.ts";
-import { bestSlotIds, tally, type PublicEvent } from "@/lib/types.ts";
+import { bestSlotIds, type PublicEvent } from "@/lib/types.ts";
 
 // 保存前もカレンダーの選択を自分の行と合計に反映する
 export type SelfRow = {
@@ -11,15 +12,34 @@ export type SelfRow = {
 
 // 候補日時ごとの参加人数。最多の候補は人数の反転表示と太字で示す
 // 未回答（名前のみ登録）の参加者は行見出しと各セルで区別する
-// self を渡すと、日時・参加人数に続けて自分の行を置き
-export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfRow }) {
-  const t = self ? self.counts : tally(ev);
+type Props = {
+  ev: PublicEvent;
+  self: SelfRow;
+  targetId?: string;
+  onTargetChange: (id: string) => void;
+  busyIds: ReadonlySet<string>;
+};
+
+export function ResultsTable({ ev, self, targetId, onTargetChange, busyIds }: Props) {
+  const t = self.counts;
   const best = bestSlotIds(t);
-  const others = self ? ev.participants.filter((p) => p.id !== self.participantId) : ev.participants;
-  if (!self && others.length === 0) return <p className="muted">まだ回答はありません</p>;
-  const unanswered = others.filter((p) => !p.answered).length + (self?.participantId && !self.answered ? 1 : 0);
+  const others = ev.participants.filter((p) => p.id !== self.participantId);
+  const wrap = useRef<HTMLDivElement>(null);
+  const target = useRef<HTMLTableCellElement>(null);
+  // 登録先が変わったら固定列を避け、表だけを横スクロールする。
+  useEffect(() => {
+    const box = wrap.current;
+    const cell = target.current;
+    if (!box || !cell) return;
+    const left = box.getBoundingClientRect().left;
+    const fixed = cell.parentElement?.firstElementChild?.clientWidth ?? 0;
+    const rect = cell.getBoundingClientRect();
+    if (rect.left < left + fixed) box.scrollLeft += rect.left - left - fixed;
+    else if (rect.right > left + box.clientWidth) box.scrollLeft += rect.right - left - box.clientWidth;
+  }, [targetId]);
+  const unanswered = others.filter((p) => !p.answered).length + (self.participantId && !self.answered ? 1 : 0);
   // 自分の未回答（-）は、選択も保存済みの回答もない場合だけ
-  const selfBlank = self && !self.answered && self.selected.size === 0;
+  const selfBlank = !self.answered && self.selected.size === 0;
   const slots = ev.slots.map((s) => ({
     id: s.id,
     when: formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay),
@@ -27,14 +47,36 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfRow }) 
   return (
     <>
       {unanswered > 0 && <p className="meta">未回答 {unanswered}人</p>}
-      <div className="table-wrap">
+      <div className="table-wrap" ref={wrap}>
         <table className="results">
           <thead>
             <tr>
               <th scope="col" aria-label="投票者" />
-              {slots.map(({ id, when }) => (
-                <th key={id} scope="col"><When text={when} /></th>
-              ))}
+              {slots.map(({ id, when }) => {
+                const active = id === targetId;
+                const label = <When text={when} />;
+                return (
+                  <th key={id} scope="col" ref={active ? target : null} className={active ? "calendar-target" : undefined}>
+                    {best.size > 1 && best.has(id) ? (
+                      <button
+                        type="button"
+                        className="calendar-option"
+                        aria-label={`${when} をGoogleカレンダーの登録先に選択`}
+                        aria-pressed={active}
+                        onClick={() => onTargetChange(id)}
+                      >
+                        {label}
+                      </button>
+                    ) : (
+                      <>
+                        {active && <span className="visually-hidden">登録先 </span>}
+                        {label}
+                      </>
+                    )}
+                    {busyIds.has(id) && <span className="sub">予定あり</span>}
+                  </th>
+                );
+              })}
             </tr>
           </thead>
           <tbody>
@@ -47,17 +89,15 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfRow }) 
                 </td>
               ))}
             </tr>
-            {self && (
-              <tr>
-                <th scope="row">
-                  自分
-                  {!self.answered && <span className="sub">未回答</span>}
-                </th>
-                {slots.map(({ id }) => (
-                  <Answer key={id} available={selfBlank ? null : self.selected.has(id)} />
-                ))}
-              </tr>
-            )}
+            <tr>
+              <th scope="row">
+                自分
+                {!self.answered && <span className="sub">未回答</span>}
+              </th>
+              {slots.map(({ id }) => (
+                <Answer key={id} available={selfBlank ? null : self.selected.has(id)} />
+              ))}
+            </tr>
             {others.map((p) => (
               <tr key={p.id}>
                 <th scope="row" className="name">
