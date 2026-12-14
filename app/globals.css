@@ -687,6 +687,7 @@ button.cal-point::after {
 /* Googleカレンダーに追加する候補 */
 .results thead .calendar-target,
 .results tbody td[data-calendar-target] { background: var(--fg); color: var(--on-fg); }
+.results .totals td[data-calendar-target] { border-block-color: var(--fg); }
 .results td[data-calendar-target] .best-count { background: var(--on-fg); color: var(--fg); }
 .results .calendar-target .sub { color: inherit; }
 .results .calendar-option {
