@@ -78,7 +78,6 @@ export function proxy(req: NextRequest) {
     const nonce = Buffer.from(crypto.randomUUID()).toString("base64");
     const policy = csp(nonce, !production, https);
     const headers = new Headers(req.headers);
-    headers.set("x-nonce", nonce);
     headers.set("Content-Security-Policy", policy);
     res = NextResponse.next({ request: { headers } });
     res.headers.set("Content-Security-Policy", policy);
