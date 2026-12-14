@@ -1,18 +1,17 @@
 import { formatEventRange } from "@/lib/time.ts";
 import { bestSlotIds, tally, type PublicEvent } from "@/lib/types.ts";
 
-// 日程調整ページで自分の行を編集するための状態。VoteForm の選択状態と保存処理を共用する
+// 保存前もカレンダーの選択を自分の行と合計に反映する
 export type SelfRow = {
   participantId: string | null; // 登録済みなら自分のID（他の参加者の行から除く）
   selected: ReadonlySet<string>;
   answered: boolean;
   counts: Record<string, number>; // 自分の現在の選択を含む参加人数
-  onToggle: (slotId: string) => void;
 };
 
 // 候補日時ごとの参加人数。最多の候補は人数の反転表示と太字で示す
 // 未回答（名前のみ登録）の参加者は行見出しと各セルで区別する
-// self を渡すと、日時・参加人数に続けて自分の行を置き、セルの押下で参加・不参加を切り替える
+// self を渡すと、日時・参加人数に続けて自分の行を置き
 export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfRow }) {
   const t = self ? self.counts : tally(ev);
   const best = bestSlotIds(t);
@@ -61,22 +60,9 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfRow }) 
                   自分
                   {!self.answered && <span className="sub">未回答</span>}
                 </th>
-                {slots.map(({ id, when }) => {
-                  const on = self.selected.has(id);
-                  return (
-                    <td key={id} className="self">
-                      <button
-                        type="button"
-                        className={`self-mark${on ? " on" : ""}`}
-                        aria-pressed={on}
-                        aria-label={`${when} ${on ? "参加" : selfBlank ? "未回答" : "不参加"}`}
-                        onClick={() => self.onToggle(id)}
-                      >
-                        {on ? "✓" : selfBlank ? "-" : "×"}
-                      </button>
-                    </td>
-                  );
-                })}
+                {slots.map(({ id }) => (
+                  <Answer key={id} available={selfBlank ? null : self.selected.has(id)} />
+                ))}
               </tr>
             )}
             {others.map((p) => (
@@ -85,21 +71,24 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfRow }) 
                   {p.name}
                   {!p.answered && <span className="sub">未回答</span>}
                 </th>
-                {slots.map(({ id }) => {
-                  if (!p.answered) return <td key={id} className="mark-none" aria-label="未回答">-</td>;
-                  const yes = p.available.includes(id);
-                  return (
-                    <td key={id} className={yes ? undefined : "mark-no"} aria-label={yes ? "参加" : "不参加"}>
-                      {yes ? "○" : "×"}
-                    </td>
-                  );
-                })}
+                {slots.map(({ id }) => (
+                  <Answer key={id} available={p.answered ? p.available.includes(id) : null} />
+                ))}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
     </>
+  );
+}
+
+function Answer({ available }: { available: boolean | null }) {
+  if (available === null) return <td className="mark-none" aria-label="未回答">-</td>;
+  return (
+    <td className={available ? undefined : "mark-no"} aria-label={available ? "参加" : "不参加"}>
+      {available ? "○" : "×"}
+    </td>
   );
 }
 

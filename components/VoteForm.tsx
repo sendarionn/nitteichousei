@@ -234,12 +234,7 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
 
       <section className="phase-card">
         <h2 className="phase-title">カレンダーに登録</h2>
-        <div inert={!ready}>
-          <ResultsTable
-            ev={ev}
-            self={{ participantId: ownId, selected, answered: ready, counts, onToggle: toggle }}
-          />
-        </div>
+        <ResultsTable ev={ev} self={{ participantId: ownId, selected, answered: ready, counts }} />
         <CalendarLinks ev={ev} origin={origin} counts={counts} google={google} />
       </section>
     </>
