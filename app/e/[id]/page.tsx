@@ -33,7 +33,6 @@ export default async function EventPage({ params }: Props) {
           <CopyField
             label="共有URL"
             value={`${origin}/e/${ev.id}`}
-            note="URLを知っている人は誰でも投票・集計の確認ができます"
           />
         </section>
         <VoteForm key={ev.id} ev={ev} origin={origin} />

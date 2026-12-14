@@ -60,7 +60,7 @@ export function CalendarLinks({ ev, origin, counts, google }: Props) {
   });
   return (
     <section className="phase-card">
-      <h2 className="phase-title">カレンダーに登録（暫定）</h2>
+      <h2 className="phase-title">カレンダーに登録</h2>
       <fieldset className="calendar-choice-list">
         <legend className="visually-hidden">Googleカレンダーに追加する日時</legend>
         {leaders.map((s) => (
