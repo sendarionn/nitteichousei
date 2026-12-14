@@ -10,7 +10,7 @@ export type SelfColumn = {
   onToggle: (slotId: string) => void;
 };
 
-// 候補日時ごとの参加人数。最多の候補は★と太字で示す
+// 候補日時ごとの参加人数。最多の候補は人数の反転表示と太字で示す
 // 未回答（名前のみ登録）の参加者は列見出しと各セルで区別する
 // self を渡すと、日時・参加人数に続けて自分の列を置き、セルの押下で参加・不参加を切り替える
 export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfColumn }) {
@@ -44,7 +44,7 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfColumn 
               {self && (
                 <th scope="col" className="self">
                   自分
-                  {!self.participantId ? <span className="sub">未登録</span> : !self.answered && <span className="sub">未回答</span>}
+                  {!self.answered && <span className="sub">未回答</span>}
                 </th>
               )}
               {others.map((p) => (
@@ -63,10 +63,10 @@ export function ResultsTable({ ev, self }: { ev: PublicEvent; self?: SelfColumn 
               return (
                 <tr key={s.id} className={isBest ? "best" : undefined}>
                   <th scope="row" className="sticky">
-                    {isBest && <span aria-label="最多">★ </span>}
+                    {isBest && <span className="visually-hidden">最多 </span>}
                     <When text={when} />
                   </th>
-                  <td className="num">{t[s.id]}</td>
+                  <td className="num"><span className={isBest ? "best-count" : undefined}>{t[s.id]}</span></td>
                   {self && (
                     <td className="self">
                       <button

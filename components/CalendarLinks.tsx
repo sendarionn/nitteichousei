@@ -51,11 +51,13 @@ export function CalendarLinks({ ev, origin, counts, google }: Props) {
           <label key={s.id} className={`calendar-choice-row${selected === s.id ? " on" : ""}`}>
             <input type="radio" name="calendar-slot" checked={selected === s.id} onChange={() => setSelected(s.id)} />
             <span className="calendar-choice-when">
-              {best.has(s.id) && <span aria-label="最多">★ </span>}
               {formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay)}
               {google.status === "connected" && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
             </span>
-            <span className="calendar-choice-count">{counts[s.id]}人</span>
+            <span className={best.has(s.id) ? "best-count" : "calendar-choice-count"}>
+              {best.has(s.id) && <span className="visually-hidden">最多 </span>}
+              {counts[s.id]}人
+            </span>
           </label>
         ))}
       </fieldset>

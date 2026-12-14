@@ -1,34 +1,34 @@
 "use client";
 
-export type Creds = { participantId: string; token: string };
+export type OwnResponse = {
+  participantId: string;
+  revision: number;
+  name: string;
+  answered: boolean;
+  available: string[];
+};
 
-const key = (eventId: string) => `nc:p:${eventId}`;
-
-export function loadCreds(eventId: string): Creds | null {
-  try {
-    const raw = localStorage.getItem(key(eventId));
-    return raw ? (JSON.parse(raw) as Creds) : null;
-  } catch {
-    return null;
-  }
-}
-
-export function saveCreds(eventId: string, c: Creds) {
-  localStorage.setItem(key(eventId), JSON.stringify(c));
-}
-
-export function clearCreds(eventId: string) {
-  localStorage.removeItem(key(eventId));
-}
-
-export function editUrl(eventId: string, c: Creds) {
-  return `${window.location.origin}/e/${eventId}#edit=${c.participantId}.${c.token}`;
-}
-
-// 編集用URL（#edit=参加者ID.トークン）から取り出し、URLからは消す
-export function takeCredsFromHash(): Creds | null {
-  const m = window.location.hash.match(/^#edit=([0-9A-Za-z]+)\.([0-9A-Za-z]+)$/);
-  if (!m) return null;
-  window.history.replaceState(null, "", window.location.pathname + window.location.search);
-  return { participantId: m[1], token: m[2] };
+// 初期Cookieの発行をタブ間で直列化する。旧編集URLは読み込まない。
+export async function restoreVote(eventId: string): Promise<OwnResponse | null> {
+  if (location.hash.startsWith("#edit=")) history.replaceState(history.state, "", location.pathname + location.search);
+  const key = `nc:p:${eventId}`;
+  const restore = async () => {
+    let legacy: string | undefined;
+    try {
+      legacy = JSON.parse(localStorage.getItem(key) ?? "null")?.token;
+    } catch { /* ストレージを使えない場合もCookieで続行する */ }
+    const read = async (old?: string) => {
+      const headers = new Headers({ "x-vote-session": "1" });
+      if (old && /^[0-9A-Za-z]{32}$/.test(old)) headers.set("x-legacy-edit-token", old);
+      const res = await fetch(`/api/events/${eventId}/responses`, { headers, cache: "no-store" });
+      if (!res.ok) throw new Error("回答を取得できませんでした");
+      return (await res.json()).own as OwnResponse | null;
+    };
+    const own = await read(legacy);
+    if (legacy && own && (await read())?.participantId === own.participantId) {
+      try { localStorage.removeItem(key); } catch { /* Cookieを優先 */ }
+    }
+    return own;
+  };
+  return navigator.locks ? navigator.locks.request(key, restore) : restore();
 }

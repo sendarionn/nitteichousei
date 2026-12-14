@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { db as connect, type Query } from "./db.ts";
 import { RateLimitError } from "./rate-limit.ts";
 import { ACTIVE_EVENT, PURGE_SQL, STATS_EVENT_UPSERT_SQL } from "./schema.ts";
-import { hashToken, newEventId, newRowId, newSecretToken, tokenMatches } from "./tokens.ts";
+import { hashToken, newEventId, newRowId, tokenMatches } from "./tokens.ts";
 import { toParticipant, type PublicEvent, type StoredAnswer } from "./types.ts";
 import { EVENT_ID_RE, ROW_ID_RE, TOKEN_RE, type NewEventInput, type ParticipantInput } from "./validate.ts";
 import { addDays, civilOf, zonedToUtc } from "./time.ts";
@@ -207,12 +207,30 @@ export async function getSlotIds(eventId: string): Promise<string[]> {
 
 export const MAX_PARTICIPANTS = 200;
 
-export async function addParticipant(eventId: string, input: ParticipantInput, version: number) {
+export async function browserResponse(eventId: string, token: string) {
+  if (!EVENT_ID_RE.test(eventId)) throw new NotFoundError();
+  const d = await db();
+  const [row] = await d.query<{ pid: string | null }>(
+    `select (select id from participants where event_id = $1 and edit_token_hash = $2) as pid
+     from events where id = $1 and ${ACTIVE_EVENT}`,
+    [eventId, TOKEN_RE.test(token) ? hashToken(token) : null],
+  );
+  if (!row) throw new NotFoundError();
+  if (!row.pid) return null;
+  return { participantId: row.pid, ...await getOwnParticipant(eventId, row.pid, token) };
+}
+
+export async function addParticipant(eventId: string, input: ParticipantInput, version: number, editToken: string) {
   const id = newRowId();
-  const editToken = newSecretToken();
+  if (!TOKEN_RE.test(editToken)) throw new ForbiddenError();
   const d = await db();
   await d.tx(async (q) => {
     await lockEvent(q, eventId, version);
+    // 同じイベント行のロック内で照合し、複数タブからの同時登録も1件に制限する。
+    const hash = hashToken(editToken);
+    if ((await q("select 1 from participants where event_id = $1 and edit_token_hash = $2", [eventId, hash])).length) {
+      throw new ConflictError("このブラウザでは登録済みです。再読み込みしてください");
+    }
     const [c] = await q<{ n: number; recent: number }>(
       `select count(*)::int as n, count(*) filter (where created_at > now() - interval '10 minutes')::int as recent
        from participants where event_id = $1`,
@@ -222,14 +240,14 @@ export async function addParticipant(eventId: string, input: ParticipantInput, v
     if (c.recent >= MAX_REGISTRATIONS_PER_10MIN) throw new RateLimitError(600);
     await q(
       `insert into participants (id, event_id, name, edit_token_hash) values ($1, $2, $3, $4)`,
-      [id, eventId, input.name, hashToken(editToken)],
+      [id, eventId, input.name, hash],
     );
     if (input.available) {
       await writeAvailability(q, eventId, id, input.available);
       await refreshEventStats(q, eventId);
     }
   });
-  return { participantId: id, editToken };
+  return { participantId: id, revision: 0 };
 }
 
 async function authParticipant(q: Query, eventId: string, participantId: string, token: string, revision?: number) {

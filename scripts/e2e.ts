@@ -81,8 +81,20 @@ assert.equal(ev0.slots.length, 3);
 assert.equal(JSON.stringify(ev0).includes("admin"), false, "公開APIに管理情報が含まれない");
 
 // 2. 参加者4人が登録・投票（佐藤は選択してから登録、高橋は名前のみで未回答、田中は全候補不参加）
-const reg = (body: unknown) => call("POST", `/api/events/${id}/responses`, body);
-const reg2 = (eventId: string, body: unknown) => call("POST", `/api/events/${eventId}/responses`, body);
+const session = async (eventId: string) => {
+  const path = `/api/events/${eventId}/responses`;
+  const res = await call("GET", path, undefined, { "x-vote-session": "1" });
+  const header = res.headers.get("set-cookie") ?? "";
+  assert.ok(header.includes("HttpOnly") && header.includes("Path=" + path) && /SameSite=lax/i.test(header));
+  return header.split(";")[0];
+};
+const reg2 = async (eventId: string, body: unknown) => {
+  const cookie = await session(eventId);
+  const r = await call("POST", `/api/events/${eventId}/responses`, body, { cookie });
+  assert.equal("editToken" in r.json, false);
+  return { ...r, cookie };
+};
+const reg = (body: unknown) => reg2(id, body);
 const a = await reg({ name: "佐藤", email: "sato@example.com", available: [s1, s3] });
 const b = await reg({ name: "鈴木", email: "" });
 const c = await reg({ name: "高橋", email: "takahashi@example.com" });
@@ -93,7 +105,11 @@ assert.equal((await reg({ name: "x", available: ["unknown"] })).status, 400);
 
 // 鈴木は登録後にクリックごとに自動保存（最後の状態が残る）
 const pb = `/api/events/${id}/responses/${b.json.participantId}`;
-const tb = { "x-edit-token": b.json.editToken };
+const tb = { cookie: b.cookie };
+assert.equal((await call("POST", `/api/events/${id}/responses`, { name: "重複" }, tb)).status, 409);
+assert.equal((await call("POST", `/api/events/${id}/responses`, { name: "Cookieなし" })).status, 403);
+const restored = await call("GET", `/api/events/${id}/responses`, undefined, { ...tb, "x-vote-session": "1" });
+assert.equal(restored.json.own.participantId, b.json.participantId);
 for (const [i, available] of [[s2], [s2, s3], [s3]].entries()) {
   const saved = await call("PUT", pb, { available }, { ...tb, "x-response-revision": String(i) });
   assert.equal(saved.status, 200);
@@ -117,11 +133,11 @@ const pa = `/api/events/${id}/responses/${a.json.participantId}`;
 assert.equal((await call("GET", pa)).status, 403);
 assert.equal((await call("GET", pa, undefined, tb)).status, 403);
 assert.equal((await call("PUT", pa, { available: [s2] }, tb)).status, 403);
-const own = await call("GET", pa, undefined, { "x-edit-token": a.json.editToken });
+const own = await call("GET", pa, undefined, { cookie: a.cookie });
 assert.equal("email" in own.json, false);
 assert.equal(own.text.includes("example.com"), false);
-assert.equal((await call("PUT", pa, { name: "佐藤花子", email: "sato2@example.com" }, { "x-edit-token": a.json.editToken })).status, 200);
-const own2 = await call("GET", pa, undefined, { "x-edit-token": a.json.editToken });
+assert.equal((await call("PUT", pa, { name: "佐藤花子", email: "sato2@example.com" }, { cookie: a.cookie })).status, 200);
+const own2 = await call("GET", pa, undefined, { cookie: a.cookie });
 assert.equal(own2.json.name, "佐藤花子");
 assert.equal(own2.text.includes("example.com"), false);
 assert.deepEqual(own2.json.available.sort(), [s1, s3].sort());
@@ -143,7 +159,7 @@ assert.equal((await reg2(point.json.id, { name: "参加者", available: [pointSl
 
 // 終日イベントも日単位の候補で投票する
 const allDaySlot = allDayEvent.slots[0].id;
-const allDayResponse = await call("POST", `/api/events/${allDayCreated.json.id}/responses`, {
+const allDayResponse = await reg2(allDayCreated.json.id, {
   name: "終日参加者",
   available: [allDaySlot],
 });
@@ -177,14 +193,14 @@ assert.equal(big.status, 413);
 
 // 11. 削除: 参加者本人による回答の削除（他人のトークンは拒否）
 const pd = `/api/events/${id}/responses/${d.json.participantId}`;
-assert.equal((await call("DELETE", pd, undefined, { "x-edit-token": a.json.editToken })).status, 403);
-assert.equal((await call("DELETE", pd, undefined, { "x-edit-token": d.json.editToken })).status, 200);
+assert.equal((await call("DELETE", pd, undefined, { cookie: a.cookie })).status, 403);
+assert.equal((await call("DELETE", pd, undefined, { cookie: d.cookie })).status, 200);
 assert.equal((await call("GET", `/api/events/${id}`)).json.participants.length, 3);
 assert.equal((await call("DELETE", "/api/admin", undefined, adminH("z".repeat(32)))).status, 405);
 assert.equal((await call("DELETE", `/api/events/${id}`)).status, 405);
 assert.equal((await call("POST", "/api/admin/confirm", { slotId: s1 })).status, 404);
 // 古い版・回答リビジョンでの更新を拒否し、正しい版で再投票できる
-const edit = { "x-edit-token": a.json.editToken, "x-response-revision": "1" };
+const edit = { cookie: a.cookie, "x-response-revision": "1" };
 assert.equal((await call("PUT", pa, { available: [] }, { ...edit, "x-event-version": "1" })).status, 409);
 assert.equal((await call("PUT", pa, { available: [s1] }, edit)).status, 200);
 assert.equal((await call("PUT", pa, { available: [] }, edit)).status, 409);
@@ -225,19 +241,22 @@ for (const action of ["confirm", "reopen"]) {
 assert.equal((await call("GET", `/api/events/${ev2.id}`)).status, 200);
 
 // 別イベントの権限では操作できない
-const p2 = (await reg2(ev2.id, { name: "A2", available: [e2.slots[0].id] })).json;
-const p3 = (await reg2(ev3.id, { name: "A3" })).json;
-assert.equal((await call("GET", `/api/events/${ev3.id}/responses/${p2.participantId}`, undefined, { "x-edit-token": p2.editToken })).status, 404);
-assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [] }, { "x-edit-token": p3.editToken })).status, 403);
-assert.equal((await call("DELETE", `/api/events/${ev2.id}/responses/${p2.participantId}`, undefined, { "x-edit-token": p3.editToken })).status, 403);
-assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [e3.slots[0].id] }, { "x-edit-token": p2.editToken })).status, 400);
+const raceCookie = await session(ev2.id);
+const race = await Promise.all([1, 2].map(() => call("POST", `/api/events/${ev2.id}/responses`, { name: "A2", available: [e2.slots[0].id] }, { cookie: raceCookie })));
+assert.deepEqual(race.map(r => r.status).sort(), [201, 409]);
+const p2 = race.find(r => r.status === 201)!.json;
+const p3 = await reg2(ev3.id, { name: "A3" });
+assert.equal((await call("GET", `/api/events/${ev3.id}/responses/${p2.participantId}`, undefined, { cookie: raceCookie })).status, 404);
+assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [] }, { cookie: p3.cookie })).status, 403);
+assert.equal((await call("DELETE", `/api/events/${ev2.id}/responses/${p2.participantId}`, undefined, { cookie: p3.cookie })).status, 403);
+assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [e3.slots[0].id] }, { cookie: raceCookie })).status, 400);
 assert.equal((await schedule(ev3.id, 0, e2.slots[0].id)).status, 404);
 assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [] }, adminH("x".repeat(32)))).status, 403);
 
 assert.equal((await call("GET", `/api/events/${ev2.id}/responses/${p2.participantId}`)).status, 403);
 // 形式外のID・トークン
 assert.equal((await call("GET", `/api/events/${encodeURIComponent("x' or '1'='1")}`)).status, 404);
-assert.equal((await call("GET", `/api/events/${ev2.id}/responses/${encodeURIComponent("1 or 1=1")}`, undefined, { "x-edit-token": p2.editToken })).status, 404);
+assert.equal((await call("GET", `/api/events/${ev2.id}/responses/${encodeURIComponent("1 or 1=1")}`, undefined, { cookie: raceCookie })).status, 404);
 assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [] }, { "x-edit-token": "' or 1=1--" })).status, 403);
 assert.equal((await call("GET", "/api/admin", undefined, adminH("' or 1=1--"))).status, 404);
 
@@ -253,7 +272,7 @@ assert.equal(html.text.includes("<script>alert(1)"), false);
 // 公開APIにトークンやハッシュを含めない
 const publicResponse = await call("GET", `/api/events/${ev2.id}`);
 assert.equal(/token|hash/i.test(publicResponse.text), false);
-assert.equal(publicResponse.text.includes(p2.editToken), false);
+assert.equal(publicResponse.text.includes(raceCookie.split("=")[1]), false);
 
 // ページのセキュリティヘッダー（CSP は nonce 付きで、ページ内の script はすべて nonce を持つ）
 const top = await raw("/", {});

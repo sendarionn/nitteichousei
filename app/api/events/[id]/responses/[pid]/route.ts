@@ -1,3 +1,4 @@
+import { voteToken, setVoteToken } from "@/lib/vote-cookie.ts";
 import { deleteParticipant, getOwnParticipant, getSlotIds, updateParticipant } from "@/lib/events.ts";
 import { handle, json, readJson } from "@/lib/http.ts";
 import { limitRequest, limitWrite } from "@/lib/rate-limit.ts";
@@ -6,14 +7,11 @@ import { parseMeta, parseParticipant, writeVersions } from "@/lib/validate.ts";
 
 type Ctx = { params: Promise<{ id: string; pid: string }> };
 
-// 編集トークンはURLに残らないようヘッダーで受け取る
-const tokenOf = (req: Request) => req.headers.get("x-edit-token") ?? "";
-
 export function GET(req: Request, ctx: Ctx) {
   return handle(async () => {
     limitRequest(req, "read");
     const { id, pid } = await ctx.params;
-    return json(await getOwnParticipant(id, pid, tokenOf(req)));
+    return json(await getOwnParticipant(id, pid, await voteToken()));
   }, "responses.get");
 }
 
@@ -24,7 +22,7 @@ export function PUT(req: Request, ctx: Ctx) {
     limitWrite(req, "update", { id, limit: "eventWrite" });
     const body = await readJson(req);
     const input = parseParticipant(body, await getSlotIds(id), false);
-    const { firstAnswer, revision } = await updateParticipant(id, pid, tokenOf(req), input, writeVersions(req));
+    const { firstAnswer, revision } = await updateParticipant(id, pid, await voteToken(), input, writeVersions(req));
     // 初めての回答だけを数える（編集・再送では数えない）。ドラッグ選択の利用もその初回の回答で判定する
     if (firstAnswer) {
       track("vote", "answered");
@@ -39,7 +37,8 @@ export function DELETE(req: Request, ctx: Ctx) {
   return handle(async () => {
     const { id, pid } = await ctx.params;
     limitWrite(req, "remove", { id, limit: "eventWrite" });
-    await deleteParticipant(id, pid, tokenOf(req), writeVersions(req));
+    await deleteParticipant(id, pid, await voteToken(), writeVersions(req));
+    await setVoteToken(id);
     return json({ ok: true });
   }, "responses.delete");
 }

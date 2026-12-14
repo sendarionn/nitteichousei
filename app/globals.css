@@ -100,10 +100,10 @@
       &:active { scale: .97; }
       &.primary { transition: scale 180ms cubic-bezier(.2, .8, .35, 1.5); }
     }
-    [data-rejected], .error[role="alert"], [data-save="error"], [data-copy="failed"] {
+    [data-rejected], .error[role="alert"], [data-copy="failed"] {
       animation: reject 200ms ease-out;
     }
-    [data-save="saved"], [data-copy="copied"] svg {
+    [data-copy="copied"] svg {
       animation: acknowledge 190ms ease-out;
     }
     .calendar-choice-row { transition: background-color 150ms; }
@@ -596,7 +596,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-item.cal-adjacent:not(:focus-visible) { box-shadow: 0 -2px 0 var(--bg); }
 .cal-item-text, .cal-item-sub { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cal-item-sub { font-weight: 400; }
-.cal-best-mark { position: absolute; top: 1px; right: 3px; line-height: 1; }
 /* ヒートマップ: 0人は背景色、ライトは高率ほど暗く、ダークは高率ほど明るくする */
 .cal-item.cal-heat.cal-heat-0 { background: var(--bg); color: var(--fg); }
 .cal-item.cal-heat.cal-heat-1 { background: var(--heat-1-bg); color: var(--heat-1-fg); }
@@ -615,7 +614,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 }
 /* 選択済み: 非ヒートマップは反転、ヒートマップは細い内側の破線 */
 .cal-selected { background: var(--fg); color: var(--on-fg); border: 1px solid var(--fg); font-weight: 700; }
-/* 点の予定は時刻・人数・★を1行に収める。透明な部分も同じ候補として扱う。 */
 .cal-item.cal-point {
   flex-direction: row;
   align-items: center;
@@ -624,15 +622,13 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   line-height: 1.1;
   overflow: visible;
 }
-.cal-point .cal-item-text, .cal-point .cal-best-mark { flex: none; }
-.cal-point .cal-best-mark { position: static; order: 1; margin-left: auto; }
+.cal-point .cal-item-text { flex: none; }
 button.cal-point::after {
   content: "";
   position: absolute;
   inset: -1px -1px auto;
   height: var(--row-height);
 }
-/* 最多候補は枠や太字を追加せず、項目内の★とヒートマップで示す */
 
 /* 選択中の候補 */
 .slot-list { list-style: none; padding: 0; margin: 0; }
@@ -705,12 +701,20 @@ button.cal-point::after {
 /* 投票 */
 .vote-status { display: flex; gap: 4px 16px; align-items: center; flex-wrap: wrap; min-height: 44px; margin-top: 8px; font-size: 0.9rem; }
 .vote-status .error { margin: 0; }
-.me details .field { margin-bottom: 0; }
-.me p { margin: 0 0 4px; overflow-wrap: anywhere; }
-.me-head { display: flex; align-items: center; gap: 8px; }
-.me-head p { margin: 0; min-width: 0; }
-.me details { margin-top: 12px; font-size: 0.9rem; }
-.me summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
+.vote-name { display: flex; align-items: center; gap: 8px; }
+.vote-name input { min-width: 0; }
+.best-count {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  color: var(--on-fg);
+  background: var(--fg);
+  font-weight: 700;
+  font-size: .85rem;
+  white-space: nowrap;
+}
+.cal-best .cal-item-text, .cal-best .cal-item-sub { font-weight: 700; }
+.cal-best .cal-item-sub { text-decoration: underline; text-underline-offset: 2px; }
 
 /* Googleカレンダーに追加する候補 */
 .calendar-choice-list { border: 0; padding: 0; margin: 0 0 16px; min-width: 0; }
@@ -736,13 +740,15 @@ button.cal-point::after {
 .landing h1 { font-size: 1.75rem; margin: 0 0 4px; }
 .landing-form { margin-top: 24px; text-align: left; }
 
-/* 下向きの矢印で候補一覧の有無にかかわらず作成ボタンまでつなぐ。 */
-.landing-form .phase-card {
+/* 作成画面は作成ボタンまで、共有画面は最後のカードまでつなぐ。 */
+.landing-form .phase-card,
+.event-phases > .phase-card:not(:last-child) {
   --connector-height: 32px;
   position: relative;
   margin-bottom: var(--connector-height);
 }
-.landing-form .phase-card::after {
+.landing-form .phase-card::after,
+.event-phases > .phase-card:not(:last-child)::after {
   content: "";
   position: absolute;
   top: 100%;
@@ -769,14 +775,12 @@ body:has(.event-heading) .site-header, .event-heading { text-align: center; }
 .event-phases {
   margin-top: 24px;
   .hint, .meta, .phase-card > .muted { text-align: center; }
-  .actions, .google-bar, .me-head, .vote-status { justify-content: center; }
+  .google-bar, .vote-status { justify-content: center; }
   .view-switch { display: flex; width: fit-content; margin-inline: auto; }
-  .phase-card > button.primary, .cal-add, .register .primary {
+  .cal-add {
     width: min(100%, 320px);
     border-radius: 999px;
     font-weight: 600;
-  }
-  .phase-card > button.primary, .cal-add {
     display: block;
     margin-inline: auto;
     text-align: center;
