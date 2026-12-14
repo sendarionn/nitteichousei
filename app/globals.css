@@ -726,12 +726,11 @@ button.cal-point::after {
   background: var(--subtle);
   margin-bottom: 6px;
   border-radius: var(--radius);
-  cursor: pointer;
 }
+label.calendar-choice-row { cursor: pointer; }
 .calendar-choice-row.on { background: var(--control-hover); font-weight: 700; box-shadow: inset 4px 0 0 var(--fg); }
 .calendar-choice-row input { width: 20px; height: 20px; accent-color: var(--fg); }
 .calendar-choice-when { flex: 1; min-width: 10rem; }
-.calendar-choice-count { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
 .cal-add { display: inline-flex; align-items: center; justify-content: center; margin: 0 0 12px; text-decoration: none; }
 /* トップ兼作成ページ: 導入をコンパクトにし、フォームを主役にする */
 .landing { margin: 0 auto; padding: 32px 0 0; text-align: center; }

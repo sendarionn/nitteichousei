@@ -16,15 +16,23 @@ type Props = {
 };
 
 export function CalendarLinks({ ev, origin, counts, google }: Props) {
-  const [selected, setSelected] = useState(ev.slots[0]?.id);
-  const slot = ev.slots.find((s) => s.id === selected);
-  const best = bestSlotIds(counts);
-  const range = useMemo(() => candidateRange(ev.slots), [ev.slots]);
+  const [selected, setSelected] = useState<string>();
+  const leaders = useMemo(() => {
+    const best = bestSlotIds(counts);
+    return ev.slots.filter((s) => best.has(s.id));
+  }, [counts, ev.slots]);
+  // 集計が変わった時も、リンク先は必ず現在の最多候補から決める。
+  const slot = leaders.find((s) => s.id === selected) ?? leaders[0];
+  const range = useMemo(() => candidateRange(leaders), [leaders]);
   const busy = useBusy(google, range);
+  const viewed = useRef(false);
   const used = useRef(false);
   useEffect(() => {
-    sendMetric("cal_view", "vote");
-  }, []);
+    if (slot && !viewed.current) {
+      viewed.current = true;
+      sendMetric("cal_view", "vote");
+    }
+  }, [slot]);
   function count() {
     if (!used.current) {
       used.current = true;
@@ -32,7 +40,15 @@ export function CalendarLinks({ ev, origin, counts, google }: Props) {
     }
     sendMetric("cal_add", "vote.google");
   }
-  if (!slot) return null;
+  if (!slot) {
+    return (
+      <section className="phase-card">
+        <h2 className="phase-title">カレンダーに登録</h2>
+        <p className="muted">まだ参加票がありません</p>
+      </section>
+    );
+  }
+  const Row = leaders.length > 1 ? "label" : "div";
   const href = googleCalendarUrl({
     title: ev.title,
     description: ev.description,
@@ -44,21 +60,23 @@ export function CalendarLinks({ ev, origin, counts, google }: Props) {
   });
   return (
     <section className="phase-card">
-      <h2 className="phase-title">カレンダーに登録</h2>
+      <h2 className="phase-title">カレンダーに登録（暫定）</h2>
       <fieldset className="calendar-choice-list">
         <legend className="visually-hidden">Googleカレンダーに追加する日時</legend>
-        {ev.slots.map((s) => (
-          <label key={s.id} className={`calendar-choice-row${selected === s.id ? " on" : ""}`}>
-            <input type="radio" name="calendar-slot" checked={selected === s.id} onChange={() => setSelected(s.id)} />
+        {leaders.map((s) => (
+          <Row key={s.id} className={`calendar-choice-row${slot.id === s.id ? " on" : ""}`}>
+            {leaders.length > 1 && (
+              <input type="radio" name="calendar-slot" checked={slot.id === s.id} onChange={() => setSelected(s.id)} />
+            )}
             <span className="calendar-choice-when">
               {formatEventRange(new Date(s.start), new Date(s.end), ev.timezone, ev.allDay)}
               {google.status === "connected" && isBusy(s, busy) && <span className="tag tag-busy">予定あり</span>}
             </span>
-            <span className={best.has(s.id) ? "best-count" : "calendar-choice-count"}>
-              {best.has(s.id) && <span className="visually-hidden">最多 </span>}
+            <span className="best-count">
+              <span className="visually-hidden">最多 </span>
               {counts[s.id]}人
             </span>
-          </label>
+          </Row>
         ))}
       </fieldset>
       <a className="primary cal-add" href={href} onClick={count} target="_blank" rel="noopener noreferrer">

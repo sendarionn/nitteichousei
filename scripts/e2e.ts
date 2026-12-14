@@ -171,7 +171,7 @@ assert.deepEqual(allDayPublic.json.participants[0].available, [allDaySlot]);
 assert.equal((await call("GET", "/api/admin", undefined, adminH("x".repeat(32)))).status, 404);
 assert.equal((await call("GET", "/api/admin")).status, 404);
 
-// 6. 旧APIからも投票を締め切れず、全候補を登録対象として表示する
+// 6. 旧APIからも投票を締め切れず、最多票の候補だけを登録対象として表示する
 assert.equal((await schedule(id, 0, s1)).status, 404);
 assert.equal((await schedule(id, 0)).status, 404);
 assert.equal((await call("GET", `/api/events/${id}/ics`)).status, 404);
@@ -179,7 +179,11 @@ const page = await call("GET", `/e/${id}`);
 assert.match(page.text, /Googleカレンダーに追加/);
 assert.match(page.text, /calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
 assert.doesNotMatch(page.text, /開催日時を確定|確定を解除|outlook\.|Appleカレンダー|ICSファイル/);
-assert.equal((page.text.match(/name="calendar-slot"/g) ?? []).length, (await call("GET", `/api/events/${id}`)).json.slots.length);
+assert.equal((page.text.match(/class="calendar-choice-row/g) ?? []).length, 1);
+assert.doesNotMatch(page.text, /name="calendar-slot"/);
+const winner = ev0.slots.find((s: { id: string }) => s.id === s3);
+const dates = [winner.start, winner.end].map(d => new Date(d).toISOString().replace(/[-:]/g, "").replace(".000Z", "Z")).join("/");
+assert.ok(page.text.includes("dates=" + encodeURIComponent(dates)));
 assert.equal(page.text.includes("example.com"), false, "共有ページにメールアドレスが出ない");
 
 // 9. Google未設定でもエラーにならない
