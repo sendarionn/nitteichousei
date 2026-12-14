@@ -708,14 +708,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   font-size: 1.125rem;
   font-weight: 700;
 }
-.phase-card:is(:focus-within, :active) {
-  border-color: var(--fg);
-  .phase-title {
-    background: var(--fg);
-    border-color: inherit;
-    color: var(--on-fg);
-  }
-}
 .phase-card > .field:last-child { margin-bottom: 0; }
 .phase-card > .cal { margin-top: 0; }
 .phase-card .cal:last-child { margin-bottom: 0; }
