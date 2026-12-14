@@ -49,6 +49,37 @@
 }
 
 :root:not(:has(.stats)) {
+  --canvas: #edeef1;
+  --panel: #fff;
+  --heading: #e2e4e9;
+  --control: #e8eaef;
+  --control-hover: #d8dbe2;
+  @media (prefers-color-scheme: dark) {
+    --canvas: #101113;
+    --panel: #1c1e22;
+    --heading: #292c31;
+    --control: #32363c;
+    --control-hover: #41464f;
+  }
+
+  .site-footer, .landing-footer { border: 0; }
+  .secondary:enabled { background: var(--control); border-color: transparent; }
+  :is(.primary, .secondary):disabled { border-color: transparent; }
+  .view-switch {
+    border: 0;
+    background: var(--control);
+    button:not(.on) { background: transparent; }
+    button + button { border: 0; }
+  }
+  :is(input:not([type]), input[type="text"], input[type="url"], textarea, select):not([aria-invalid="true"]) {
+    border-color: transparent;
+    background: var(--control);
+  }
+  @media (hover: hover) {
+    :is(.secondary:enabled, .cal-links a, .home-link, .view-switch button:not(.on), .title-chips button:enabled:not([aria-pressed="true"]), .self-mark:not(.on)):hover {
+      background: var(--control-hover);
+    }
+  }
   [data-copy="failed"] { outline: 2px dashed var(--fg); outline-offset: 2px; }
 
   @media (prefers-reduced-motion: no-preference) {
@@ -93,7 +124,7 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   color: var(--fg);
-  background: var(--bg);
+  background: var(--canvas, var(--bg));
   font-family: system-ui, -apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif;
   font-size: 16px;
   line-height: 1.6;
@@ -111,15 +142,12 @@ body {
   min-height: 44px;
   padding: 7px 12px;
   color: var(--fg);
-  background: var(--subtle);
-  border: 1px solid var(--line-strong);
+  background: var(--panel, var(--subtle));
+  border: 1px solid transparent;
   border-radius: var(--radius);
   text-decoration: none;
   font-size: 0.9rem;
   font-weight: 600;
-}
-@media (hover: hover) {
-  .site-header .home-link:hover { background: var(--bg); border-color: var(--fg); }
 }
 
 main {
@@ -215,10 +243,10 @@ select { width: auto; min-width: 10rem; }
   border-radius: 1px;
   pointer-events: none;
 }
-.all-day-switch { grid-area: 3 / 2; position: relative; width: 52px; height: 30px; padding: 0; border: 1px solid var(--line-strong); border-radius: 15px; background: var(--past); }
+.all-day-switch { grid-area: 3 / 2; position: relative; width: 52px; height: 30px; padding: 0; border: 1px solid transparent; border-radius: 15px; background: var(--control); }
 .all-day-switch span { position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: var(--fg); transition: transform 150ms ease; }
-.all-day-switch[aria-checked="true"] { background: var(--line-strong); }
-.all-day-switch[aria-checked="true"] span { transform: translateX(22px); }
+.all-day-switch[aria-checked="true"] { background: var(--fg); }
+.all-day-switch[aria-checked="true"] span { background: var(--on-fg); transform: translateX(22px); }
 
 /* フォーカスは文字色の枠線＋背景色の余白で、黒地の要素上でも見えるようにする */
 :focus-visible {
@@ -264,7 +292,7 @@ button:disabled { cursor: not-allowed; }
 }
 .error::before { content: "⚠ "; }
 .notice { margin: 8px 0; font-size: 0.9rem; }
-.done { padding: 12px 16px; border: 1px solid var(--fg); border-radius: var(--radius); margin: 16px 0; }
+.done { padding: 12px 16px; background: var(--control); border-radius: var(--radius); margin: 16px 0; }
 .done > p { margin: 0 0 8px; font-weight: 600; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
@@ -292,14 +320,15 @@ button:disabled { cursor: not-allowed; }
 .tag {
   display: inline-block;
   font-size: 0.75rem;
-  border: 1px solid var(--fg);
+  border: 1px solid transparent;
+  background: var(--control);
   border-radius: 3px;
   padding: 0 4px;
   margin: 0 6px 0 0;
   vertical-align: 1px;
   font-weight: 600;
 }
-.tag-busy { border-style: dashed; color: var(--muted); border-color: var(--muted); font-weight: 400; margin-left: 6px; }
+.tag-busy { color: var(--muted); font-weight: 400; margin-left: 6px; }
 
 /* カレンダー連携: カレンダー直上の主要ボタン */
 .google-bar {
@@ -308,12 +337,12 @@ button:disabled { cursor: not-allowed; }
   flex-wrap: wrap;
   gap: 6px 16px;
   padding: 8px;
-  border-bottom: 1px solid var(--line);
+  background: var(--panel);
   font-size: 0.9rem;
 }
 .google-bar .notice { flex-basis: 100%; margin: 0; }
 .connect-button { padding: 8px; }
-.disconnect-button { background: transparent; color: var(--fg); border-color: currentColor; font-weight: 600; }
+.disconnect-button { font-weight: 600; }
 
 /* カレンダーと一覧表の切り替え。非表示側は配置を保ったまま隠し、スクロール位置を維持する */
 .view-switch { display: inline-flex; margin: 4px 0 8px; border: 1px solid var(--fg); border-radius: var(--radius); overflow: hidden; }
@@ -333,7 +362,7 @@ button:disabled { cursor: not-allowed; }
 .view-hidden { position: absolute; top: 0; left: 0; right: 0; height: 0; overflow: hidden; visibility: hidden; }
 
 /* カレンダー: 縦は時刻、横は日付が連続する。見出しと時刻目盛りは固定 */
-.cal { border: 1px solid var(--line-strong); border-radius: var(--radius); margin: 8px 0 16px; min-width: 0; }
+.cal { background: var(--bg); overflow: clip; border-radius: var(--radius); margin: 8px 0 16px; min-width: 0; }
 .cal-nav { position: relative; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px; border-bottom: 1px solid var(--line-strong); }
 .cal-nav > * { white-space: nowrap; }
 /* 年月表示: 押すと日付選択を開く */
@@ -438,8 +467,6 @@ button:disabled { cursor: not-allowed; }
 .cal-direction-up { top: 3px; }
 .cal-direction-down { bottom: 3px; flex-direction: column-reverse; }
 .cal-scroll {
-  /* スクロール内容が外枠の下隅を覆わないよう、1pxの罫線の内側に合わせる。 */
-  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
   position: relative;
   height: clamp(320px, 62vh, 560px);
   overflow: auto;
@@ -454,18 +481,17 @@ button:disabled { cursor: not-allowed; }
   left: 0;
   z-index: 5;
   flex: none;
-  background: var(--bg);
-  border-right: 1px solid var(--line-strong);
+  background: var(--heading);
 }
 .cal-corner {
   position: sticky;
   top: 0;
   z-index: 5;
   height: 34px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line-strong);
+  background: var(--heading);
+  display: grid;
+  padding: 2px;
 }
-.cal-corner { display: grid; padding: 2px; }
 .cal-corner button {
   display: flex;
   align-items: center;
@@ -497,8 +523,8 @@ button:disabled { cursor: not-allowed; }
   z-index: 4;
   height: 34px;
   line-height: 34px;
-  background: var(--bg);
-  border-bottom: 1px solid var(--line-strong);
+  background: var(--heading);
+
   text-align: center;
   font-size: 0.8rem;
   white-space: nowrap;
@@ -598,26 +624,28 @@ button.cal-point::after {
 
 /* 選択中の候補 */
 .slot-list { list-style: none; padding: 0; margin: 0; }
-.slot-list li + li { border-top: 1px solid var(--line); }
+.slot-list li + li { margin-top: 6px; }
 .slot-list li {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  padding: 2px 0;
+  padding: 2px 8px;
+  background: var(--subtle);
+  border-radius: var(--radius);
 }
 
 /* 集計表: 日時列を固定して横スクロール */
 .table-wrap {
   overflow-x: auto;
-  border: 1px solid var(--line-strong);
+  background: var(--panel);
   border-radius: var(--radius);
   overscroll-behavior-x: contain;
 }
 .results { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.9rem; }
-.results th, .results td { padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
-.results thead th { font-weight: 600; background: var(--subtle); }
-.results tbody tr:last-child th, .results tbody tr:last-child td { border-bottom: 0; }
+.results th, .results td { padding: 8px 10px; white-space: nowrap; }
+.results thead th { font-weight: 600; background: var(--heading); }
+.results tbody tr:nth-child(even):not(.best) > * { background: var(--subtle); }
 .results .sticky {
   position: sticky;
   left: 0;
@@ -625,15 +653,14 @@ button.cal-point::after {
   text-align: left;
   font-weight: 400;
   z-index: 1;
-  border-right: 1px solid var(--line-strong);
 }
-.results thead .sticky { background: var(--subtle); }
+.results thead .sticky { background: var(--heading); }
 .results .num { text-align: center; width: 3rem; font-variant-numeric: tabular-nums; }
 .results .name { text-align: center; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; }
 .results .mark { text-align: center; }
 .results .mark-no, .results .mark-none { color: var(--muted); }
-.results tr.best th, .results tr.best td { font-weight: 700; background: var(--subtle); }
-.results tr.best .sticky { box-shadow: inset 4px 0 0 var(--fg); background: var(--subtle); }
+.results tr.best th, .results tr.best td { font-weight: 700; background: var(--control); }
+.results tr.best .sticky { box-shadow: inset 4px 0 0 var(--fg); background: var(--control); }
 .results .sub { display: block; font-size: 0.7rem; font-weight: 400; color: var(--muted); }
 /* 投票者ページの一覧表: 日時・参加人数・自分の列を固定し、他の参加者の列を横スクロールする */
 .results-vote { --when-w: 12rem; --num-w: 3.5rem; --self-w: 4rem; }
@@ -647,25 +674,21 @@ button.cal-point::after {
   max-width: var(--self-w);
   padding: 2px 4px;
   text-align: center;
-  border-right: 1px solid var(--line-strong);
 }
-.results-vote thead .num, .results-vote thead .self { background: var(--subtle); padding: 8px 4px; }
-.results-vote tr.best .num, .results-vote tr.best .self { background: var(--subtle); }
+.results-vote thead .num, .results-vote thead .self { background: var(--heading); padding: 8px 4px; }
+.results-vote tr.best .num, .results-vote tr.best .self { background: var(--control); }
 .self-mark {
   width: 100%;
   min-height: 40px;
-  border: 1px solid var(--line-strong);
+  border: 1px solid transparent;
   border-radius: 4px;
-  background: var(--bg);
+  background: var(--control-hover);
   color: var(--fg);
   font: inherit;
   font-size: 1rem;
   touch-action: manipulation;
 }
 .self-mark.on { background: var(--fg); border-color: var(--fg); color: var(--on-fg); font-weight: 700; }
-@media (hover: hover) {
-  .self-mark:not(.on):hover { border-color: var(--fg); }
-}
 
 /* 投票 */
 .vote-status { display: flex; gap: 4px 16px; align-items: center; flex-wrap: wrap; min-height: 44px; margin-top: 8px; font-size: 0.9rem; }
@@ -687,14 +710,16 @@ button.cal-point::after {
   gap: 4px 12px;
   padding: 10px 8px;
   min-height: 44px;
-  border-bottom: 1px solid var(--line);
+  background: var(--subtle);
+  margin-bottom: 6px;
+  border-radius: var(--radius);
   cursor: pointer;
 }
-.confirm-row.on { background: var(--subtle); font-weight: 700; box-shadow: inset 4px 0 0 var(--fg); }
+.confirm-row.on { background: var(--control-hover); font-weight: 700; box-shadow: inset 4px 0 0 var(--fg); }
 .confirm-row input { width: 20px; height: 20px; accent-color: var(--fg); }
 .confirm-when { flex: 1; min-width: 10rem; }
 .confirm-count { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
-.phase-card.confirmed { border: 2px solid var(--fg); }
+.confirmed .phase-title { background: var(--fg); color: var(--on-fg); }
 .confirmed .phase-title::before { content: "✓"; margin-right: 6px; }
 .confirmed-when { font-size: 1.3rem; font-weight: 700; margin: 4px 0; overflow-wrap: anywhere; }
 .cal-add { display: inline-flex; align-items: center; justify-content: center; margin: 0 0 12px; text-decoration: none; }
@@ -703,7 +728,8 @@ button.cal-point::after {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  border: 1px solid var(--fg);
+  border: 1px solid transparent;
+  background: var(--control);
   border-radius: var(--radius);
   padding: 8px 14px;
   text-decoration: none;
@@ -729,14 +755,14 @@ button.cal-point::after {
 .landing-form .phase-card::after {
   content: "";
   position: absolute;
-  top: calc(100% + 1px);
+  top: 100%;
   left: 50%;
   transform: translateX(-50%);
   width: 14px;
   height: var(--connector-height);
   background: var(--line-strong);
   opacity: 0.65;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 32'%3E%3Cpath d='M7 0V28M2 23l5 5 5-5' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / contain no-repeat;
+  clip-path: polygon(35% 0, 65% 0, 65% 58%, 100% 58%, 50% 88%, 0 58%, 35% 58%);
   pointer-events: none;
 }
 .landing-form button[type="submit"] {
@@ -756,9 +782,8 @@ button.cal-point::after {
   min-width: 0;
   margin: 0 0 16px;
   padding: 0 var(--phase-padding) 16px;
-  border: 1px solid var(--line);
   border-radius: var(--radius);
-  background: var(--bg);
+  background: var(--panel);
 }
 .phase-title {
   display: flex;
@@ -766,9 +791,9 @@ button.cal-point::after {
   grid-column: 1 / -1;
   margin: 0 calc(-1 * var(--phase-padding)) 12px;
   padding: 9px var(--phase-padding);
-  border-radius: calc(var(--radius) - 1px) calc(var(--radius) - 1px) 0 0;
-  border-bottom: 1px solid var(--line);
-  background: var(--subtle);
+  border-radius: var(--radius) var(--radius) 0 0;
+
+  background: var(--heading);
   font-size: 1.125rem;
   font-weight: 700;
 }
@@ -776,9 +801,9 @@ button.cal-point::after {
 .title-chips button {
   min-height: 34px;
   padding: 4px 12px;
-  border: 1px solid var(--line);
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--subtle);
+  background: var(--control);
   font-size: 0.875rem;
   touch-action: manipulation;
 }
@@ -787,9 +812,7 @@ button.cal-point::after {
 @media (pointer: coarse) {
   .title-chips button { min-height: 44px; }
 }
-@media (hover: hover) {
-  .title-chips button:enabled:hover { border-color: var(--line-strong); }
-}
+
 .phase-card > .field:last-child { margin-bottom: 0; }
 .phase-card > .cal { margin-top: 0; }
 .phase-card .cal:last-child { margin-bottom: 0; }
