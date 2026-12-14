@@ -701,6 +701,35 @@ button.cal-point::after {
 .landing h1 { font-size: 1.75rem; margin: 0 0 4px; }
 .landing-form { margin-top: 24px; text-align: left; }
 
+/* 各カードの下に接続線を置き、候補一覧の有無にかかわらず作成ボタンまでつなぐ。 */
+.landing-form .phase-card {
+  --connector-height: 32px;
+  position: relative;
+  margin-bottom: var(--connector-height);
+}
+.landing-form .phase-card::after {
+  content: "";
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12px;
+  height: var(--connector-height);
+  background:
+    radial-gradient(circle, var(--bg) 0 3px, var(--line-strong) 3px 5px, transparent 5px),
+    linear-gradient(var(--line-strong), var(--line-strong)) center / 2px 100% no-repeat;
+  pointer-events: none;
+}
+.landing-form button[type="submit"] {
+  display: block;
+  margin-inline: auto;
+  width: min(100%, 320px);
+  min-height: 60px;
+  border-radius: 999px;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
 /* 作成・日程調整の各操作を区切る共通カード */
 .event-phases { margin-top: 24px; }
 .phase-card {
