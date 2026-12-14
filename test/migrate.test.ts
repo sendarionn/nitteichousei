@@ -51,6 +51,15 @@ test("旧スキーマの参加者のメールアドレスを削除し、他の�
   await db.exec(SCHEMA);
   assert.deepEqual(await snapshot(db), before);
 
+  const migrated = await db.query(`select id, admin_token_hash, version, legacy_expires_at is not null as retained from events order by id`);
+  assert.deepEqual(migrated.rows, [
+    { id: "e1", admin_token_hash: "h1", version: 0, retained: true },
+    { id: "e2", admin_token_hash: "h2", version: 0, retained: true },
+  ]);
+  await db.query(`insert into events (id, title, duration_minutes, timezone) values ('e3','新規',60,'UTC')`);
+  assert.deepEqual((await db.query("select admin_token_hash, legacy_expires_at from events where id='e3'")).rows,
+    [{ admin_token_hash: null, legacy_expires_at: null }]);
+
   // 移行後の登録（email 列なし）
   await db.query(`insert into participants (id, event_id, name, edit_token_hash) values ('p4', 'e2', '田中', 't4')`);
   const dump = JSON.stringify((await db.query(`select * from participants`)).rows);
@@ -62,7 +71,7 @@ test("新規DBには email 列を作らない", async () => {
   const db = await PGlite.create();
   await db.exec(SCHEMA);
   const cols = await db.query<{ column_name: string }>(`select column_name from information_schema.columns where table_name = 'participants' order by ordinal_position`);
-  assert.deepEqual(cols.rows.map((r) => r.column_name), ["id", "event_id", "name", "edit_token_hash", "created_at", "updated_at"]);
+  assert.deepEqual(cols.rows.map((r) => r.column_name), ["id", "event_id", "name", "edit_token_hash", "created_at", "updated_at", "revision"]);
   await db.close();
 });
 

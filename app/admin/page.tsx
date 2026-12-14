@@ -1,9 +1,25 @@
-import type { Metadata } from "next";
-import { AdminView } from "@/components/AdminView.tsx";
+"use client";
 
-export const metadata: Metadata = { title: "主催者ページ - 日程調整", robots: { index: false, follow: false } };
+import { useEffect, useState } from "react";
 
-// 主催者ページのURLは /admin#{管理トークン}。トークンはURLの # 以降に置き、サーバーへ送られるパスやアクセスログに残さない
-export default function AdminPage() {
-  return <AdminView />;
+// 旧リンクのフラグメントを共有URLに変換するだけで、権限は付与しない。
+export default function LegacyRedirect() {
+  const [message, setMessage] = useState("日程調整ページに移動しています…");
+  useEffect(() => {
+    const token = location.hash.slice(1);
+    if (!/^[0-9A-Za-z]{32}$/.test(token)) return setMessage("イベントが見つかりません");
+    const controller = new AbortController();
+    fetch("/api/admin", { headers: { "x-admin-token": token }, signal: controller.signal })
+      .then(async (r) => {
+        if (r.status === 404) return setMessage("イベントが見つかりません");
+        if (!r.ok) throw new Error();
+        const { id } = await r.json();
+        if (!controller.signal.aborted) location.replace(`/e/${id}`);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setMessage("移動できませんでした。しばらく待って再読み込みしてください");
+      });
+    return () => controller.abort();
+  }, []);
+  return <p role="status">{message}</p>;
 }

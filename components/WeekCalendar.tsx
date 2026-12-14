@@ -265,7 +265,7 @@ function CandidateDirections({ scrollRef, boxes, jump }: {
   );
 }
 
-// 縦は時刻、横は日付が連続するカレンダー。作成・投票者ページ・主催者ページで共用する
+// 縦は時刻、横は日付が連続するカレンダー。作成・日程調整ページで共用する
 export function WeekCalendar(props: {
   toolbar?: React.ReactNode;
   tz: string;

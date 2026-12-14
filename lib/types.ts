@@ -20,6 +20,7 @@ export type PublicEvent = {
   allDay: boolean;
   timezone: string;
   status: "open" | "confirmed";
+  version: number;
   confirmedSlotId: string | null;
   slots: Slot[];
   participants: PublicParticipant[];

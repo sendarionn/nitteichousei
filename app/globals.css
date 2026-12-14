@@ -143,8 +143,7 @@ h2 { font-size: 1.1rem; margin: 0 0 12px; }
 section { margin: 40px 0; }
 a { color: var(--fg); text-underline-offset: 2px; }
 
-.eyebrow, .meta, .muted, .hint { color: var(--muted); }
-.eyebrow { margin: 16px 0 0; font-size: 0.875rem; }
+.meta, .muted, .hint { color: var(--muted); }
 .meta { margin: 4px 0; font-size: 0.9rem; }
 .hint { margin: 4px 0 8px; font-size: 0.85rem; }
 
@@ -287,8 +286,6 @@ button:disabled { cursor: not-allowed; }
   .icon-button.plain:not(:disabled):hover { background: var(--subtle); }
 }
 .icon-button.plain:disabled { color: var(--muted); }
-.icon-text { display: inline-flex; align-items: center; gap: 8px; }
-.danger-zone { padding-top: 24px; border-top: 1px solid var(--line); }
 
 .tag {
   display: inline-block;
@@ -702,7 +699,7 @@ button.cal-point::after {
 .landing h1 { font-size: 1.75rem; margin: 0 0 4px; }
 .landing-form { margin-top: 24px; text-align: left; }
 
-/* 作成・管理・投票の各操作を区切る共通カード */
+/* 作成・日程調整の各操作を区切る共通カード */
 .event-phases { margin-top: 24px; }
 .phase-card {
   --phase-padding: 20px;

@@ -5,7 +5,7 @@ export class InputError extends Error {}
 export const DURATION_STEP = 30;
 export const DURATIONS = Array.from({ length: 480 / DURATION_STEP + 1 }, (_, i) => i * DURATION_STEP);
 export const MAX_SLOTS = 100;
-// 候補日時は作成時から1年先まで（保存期間の起点が遠い将来になり、データが長く残ることを防ぐ）
+// 候補日時は作成時から1年先まで
 export const MAX_FUTURE_MS = 365 * 24 * 3600_000;
 function str(v: unknown, field: string, max: number, required: boolean): string {
   if (v === undefined || v === null) v = "";
@@ -118,4 +118,23 @@ export function parseConfirm(body: unknown): string {
   const b = obj(body);
   if (typeof b.slotId !== "string" || !ROW_ID_RE.test(b.slotId)) throw new InputError("確定する日時を選択してください");
   return b.slotId;
+}
+
+// 旧クライアントの回答は、まだ一度も状態遷移していないイベントのみ受け付ける。
+export function writeVersions(req: Request) {
+  return { version: readVersion(req.headers.get("x-event-version")), revision: readVersion(req.headers.get("x-response-revision")) };
+}
+
+function readVersion(header: string | null) {
+  const v = header ?? "0";
+  if (!/^\d{1,10}$/.test(v)) throw new InputError("更新番号が不正です");
+  return Number(v);
+}
+
+export function parseSchedule(body: unknown) {
+  const { action, version } = obj(body);
+  if (typeof version !== "number" || !Number.isSafeInteger(version) || version < 0) throw new InputError("更新番号が不正です");
+  if (action === "confirm") return { version, slotId: parseConfirm(body) };
+  if (action === "reopen") return { version, slotId: null };
+  throw new InputError("操作が不正です");
 }

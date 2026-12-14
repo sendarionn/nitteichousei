@@ -191,7 +191,7 @@ test("公開統計: 定義どおりの分子・分母、同じイベント集合
     { day: "2026-12-13", metric: "pv", dim: "landing", value: 2 },
     { day: "2026-12-13", metric: "event", dim: "created", value: 20 },
     { day: "2026-12-13", metric: "event", dim: "created_drag", value: 5 },
-    { day: "2026-12-13", metric: "event", dim: "confirmed", value: 4 },
+    { day: "2026-12-13", metric: "event", dim: "confirmed", value: 9 },
     { day: "2026-12-13", metric: "vote", dim: "answered", value: 30 },
     { day: "2026-12-13", metric: "vote", dim: "first_drag", value: 6 },
     { day: "2026-12-13", metric: "google", dim: "auth_start", value: 10 },
@@ -213,6 +213,7 @@ test("公開統計: 定義どおりの分子・分母、同じイベント集合
     ...Array.from({ length: 4 }, () => fact({ voters: 5, confirmed: true, confirmMinutes: 30 })),
   ];
   const s = buildPublicStats({ from: "2026-12-12", to: "2026-12-13", gran: "day", rows, eventDays: aggregateEventDays(facts), trackingSince: "2026-12-12", eventsSince: "2026-12-13", generatedAt: 0 });
+  assert.equal(s.series.confirmed.reduce((a, b) => a + b, 0), 4);
   assert.deepEqual(s.cards, { pv: 10, created: 20, voters: 30, confirmed: 4 });
   assert.deepEqual(s.series.pv, [8, 2]);
   assert.deepEqual(s.events.confirmRate, { status: "ok", num: 4, den: 12, rate: 4 / 12 });

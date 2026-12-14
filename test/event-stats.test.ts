@@ -30,14 +30,20 @@ test("イベント統計: 状態の変化で更新し、イベントの削除・
   await db.query(`update events set status = 'confirmed', confirmed_slot_id = 's0', confirmed_at = created_at + interval '2 hours'`);
   await db.query(STATS_EVENT_UPSERT_SQL, ["Ev0000000001"]);
 
+  await db.query("update events set status='open', confirmed_slot_id=null, confirmed_at=null");
+  await db.query(STATS_EVENT_UPSERT_SQL, ["Ev0000000001"]);
+  assert.deepEqual((await row()).map(r => [r.confirmed, r.confirm_minutes]), [[false, null]]);
+  await db.query("update events set status='confirmed', confirmed_slot_id='s1', confirmed_at=created_at+interval '3 hours'");
+  await db.query(STATS_EVENT_UPSERT_SQL, ["Ev0000000001"]);
+
   // 保存期間切れで削除されても統計は残る（確定済みの状態のまま）
-  const deleted = await db.query(`${PURGE_SQL} returning e.id`, [90]);
+  const deleted = await db.query(`${PURGE_SQL} returning e.id`);
   assert.equal(deleted.rows.length, 1);
   const rows = await row();
   assert.equal(rows.length, 1);
   assert.deepEqual(
     { ...rows[0], created_day: undefined, id: undefined },
-    { id: undefined, created_day: undefined, duration_minutes: 90, all_day: false, slots: 3, voters: 1, confirmed: true, confirm_minutes: 120 },
+    { id: undefined, created_day: undefined, duration_minutes: 90, all_day: false, slots: 3, voters: 1, confirmed: true, confirm_minutes: 180 },
   );
   // イベントID・名前・候補日時・参加者名は統計に含まれない
   const text = JSON.stringify(rows);

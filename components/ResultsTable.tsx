@@ -1,7 +1,7 @@
 import { formatEventRange } from "@/lib/time.ts";
 import { bestSlotIds, tally, type PublicEvent } from "@/lib/types.ts";
 
-// 投票者ページで自分の列を編集するための状態。VoteForm の選択状態と保存処理を共用する
+// 日程調整ページで自分の列を編集するための状態。VoteForm の選択状態と保存処理を共用する
 export type SelfColumn = {
   participantId: string | null; // 登録済みなら自分のID（他の参加者の列から除く）
   selected: ReadonlySet<string>;

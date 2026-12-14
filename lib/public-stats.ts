@@ -181,7 +181,11 @@ export function buildPublicStats(input: {
     duration: DURATION_BINS.map(() => 0),
     confirm: CONFIRM_BINS.map(() => 0),
   };
+  // 確定操作の延べ回数ではなく、作成期間別に現在確定中のイベントを一度だけ集計。
+  const confirmedByPeriod = new Map<string, number>();
   for (const d of eventDays) {
+    const period = periodKey(d.day, gran);
+    confirmedByPeriod.set(period, (confirmedByPeriod.get(period) ?? 0) + d.confirmed);
     ev.total += d.total;
     ev.voted += d.voted;
     ev.confirmed += d.confirmed;
@@ -208,7 +212,7 @@ export function buildPublicStats(input: {
     {
       key: "google_connected",
       label: "Googleカレンダー連携中の表示",
-      unit: "連携済みで表示されたカレンダー ÷ 連携できるカレンダーの表示（作成・投票者ページ・主催者ページ）",
+      unit: "連携済みで表示されたカレンダー ÷ 連携できるカレンダーの表示（作成・日程調整ページ）",
       rate: rate(sum("google_view", "connected"), sum("google_view")),
     },
     {
@@ -232,13 +236,13 @@ export function buildPublicStats(input: {
     {
       key: "table",
       label: "一覧表への切り替え",
-      unit: "一覧表に切り替えた表示 ÷ 切り替えボタンのある画面の表示（投票者ページ・主催者ページ）",
+      unit: "一覧表に切り替えた表示 ÷ 切り替えボタンのある画面の表示（日程調整ページ）",
       rate: rate(sum("ui", (d) => d.startsWith("switch.")), sum("ui", (d) => d.startsWith("shown."))),
     },
     {
       key: "cal_add",
       label: "確定後のカレンダー登録",
-      unit: "登録ボタンを1回以上押した表示 ÷ 登録ボタンの表示（確定後の投票者ページ・主催者ページ）",
+      unit: "登録ボタンを1回以上押した表示 ÷ 登録ボタンの表示（確定後の日程調整ページ）",
       rate: rate(sum("cal_used"), sum("cal_view")),
     },
   ];
@@ -253,14 +257,14 @@ export function buildPublicStats(input: {
       pv: sum("pv"),
       created: sum("event", "created"),
       voters: sum("vote", "answered"),
-      confirmed: sum("event", "confirmed"),
+      confirmed: ev.confirmed,
     },
     series: {
       keys,
       pv: series("pv"),
       created: series("event", "created"),
       voters: series("vote", "answered"),
-      confirmed: series("event", "confirmed"),
+      confirmed: keys.map((key) => confirmedByPeriod.get(key) ?? 0),
     },
     events: {
       confirmRate: rate(ev.confirmed, ev.total),

@@ -18,8 +18,7 @@ export const API_LABELS = [
   "responses.update",
   "responses.delete",
   "admin.get",
-  "admin.confirm",
-  "admin.delete",
+  "events.schedule",
   "google.auth",
   "google.callback",
   "google.disconnect",
@@ -36,7 +35,7 @@ export const METRICS = {
   pv_bot: [""], // 検索エンジン等のクローラーによる閲覧（pv には含めない）
   device: DEVICES, // HTMLの読み込みごとの端末区分
   inflow: INFLOWS, // 外部から最初にHTMLを読み込んだときの流入区分
-  event: ["created", "created_drag", "confirmed"], // イベント作成（ドラッグで候補を作ったもの）・日程確定
+  event: ["created", "created_drag"], // イベント作成（ドラッグで候補を作ったもの）
   vote: ["answered", "first_drag"], // 参加者が初めて回答した（延べ人数）・その初回の回答にドラッグ選択を使った
   google: GOOGLE_STEPS,
   // 以下は画面の表示（コンポーネントの表示）ごとに1回だけ送る。分子と分母を同じ単位にする

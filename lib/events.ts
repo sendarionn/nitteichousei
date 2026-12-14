@@ -2,8 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { db as connect, type Query } from "./db.ts";
 import { RateLimitError } from "./rate-limit.ts";
-import { RETENTION_DAYS } from "./retention.ts";
-import { PURGE_SQL, STATS_EVENT_UPSERT_SQL } from "./schema.ts";
+import { ACTIVE_EVENT, PURGE_SQL, STATS_EVENT_UPSERT_SQL } from "./schema.ts";
 import { hashToken, newEventId, newRowId, newSecretToken, tokenMatches } from "./tokens.ts";
 import { toParticipant, type PublicEvent, type StoredAnswer } from "./types.ts";
 import { EVENT_ID_RE, ROW_ID_RE, TOKEN_RE, type NewEventInput, type ParticipantInput } from "./validate.ts";
@@ -21,12 +20,13 @@ type EventRow = {
   all_day: boolean;
   timezone: string;
   status: "open" | "confirmed";
+  version: number;
   confirmed_slot_id: string | null;
 };
 
 const iso = (v: unknown) => new Date(v as string | Date).toISOString();
 
-// 保存期間: 最終候補日（確定後は開催日）の終了から90日で、候補・参加者・回答ごと削除する
+// 保存期間: 期限に達したら、候補・参加者・回答ごと削除する
 // 外部の定期実行は使わず、次の時点でまとめて削除する（プロセスごと最大10分に1回）
 // - 起動・休止からの復帰後の最初のDBアクセス
 // - その後のDBアクセスのついで
@@ -40,7 +40,7 @@ export async function purgeExpired(force = false): Promise<number> {
   const now = Date.now();
   if (!force && g.__lastPurge && now - g.__lastPurge < PURGE_INTERVAL_MS) return 0;
   g.__lastPurge = now;
-  const rows = await (await connect()).query(`${PURGE_SQL} returning e.id`, [RETENTION_DAYS]);
+  const rows = await (await connect()).query(`${PURGE_SQL} returning e.id`);
   return rows.length;
 }
 
@@ -83,9 +83,8 @@ export const MAX_EVENTS_PER_DAY = 1000;
 export const MAX_EVENTS_TOTAL = 20_000;
 export const MAX_REGISTRATIONS_PER_10MIN = 100;
 
-export async function createEvent(input: NewEventInput): Promise<{ id: string; adminToken: string }> {
+export async function createEvent(input: NewEventInput): Promise<{ id: string }> {
   const id = newEventId();
-  const adminToken = newSecretToken();
   const d = await db();
   await d.tx(async (q) => {
     const [c] = await q<{ h: number; d: number; total: number }>(
@@ -96,9 +95,9 @@ export async function createEvent(input: NewEventInput): Promise<{ id: string; a
     );
     if (c.h >= MAX_EVENTS_PER_HOUR || c.d >= MAX_EVENTS_PER_DAY || c.total >= MAX_EVENTS_TOTAL) throw new RateLimitError(3600);
     await q(
-      `insert into events (id, admin_token_hash, title, description, duration_minutes, all_day, timezone, stats_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8)`,
-      [id, hashToken(adminToken), input.title, input.description, input.durationMinutes, input.allDay, input.timezone, randomUUID()],
+      `insert into events (id, title, description, duration_minutes, all_day, timezone, stats_id)
+       values ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, input.title, input.description, input.durationMinutes, input.allDay, input.timezone, randomUUID()],
     );
     for (const s of input.starts) {
       const start = input.allDay ? zonedToUtc(civilOf(s, input.timezone), 0, 0, input.timezone) : s;
@@ -114,7 +113,7 @@ export async function createEvent(input: NewEventInput): Promise<{ id: string; a
     }
     await refreshEventStats(q, id);
   });
-  return { id, adminToken };
+  return { id };
 }
 
 async function loadEvent(q: Query, row: EventRow): Promise<PublicEvent> {
@@ -145,26 +144,30 @@ async function loadEvent(q: Query, row: EventRow): Promise<PublicEvent> {
     allDay: row.all_day,
     timezone: row.timezone,
     status: row.status,
+    version: row.version,
     confirmedSlotId: row.confirmed_slot_id,
     slots: slots.map((s) => ({ id: s.id, start: iso(s.start_at), end: iso(s.end_at) })),
     participants: participants.map((p) => toParticipant(p, rowsByP.get(p.id) ?? [])),
   };
 }
 
-const EVENT_COLS = `id, title, description, duration_minutes, all_day, timezone, status, confirmed_slot_id`;
+const EVENT_COLS = `id, title, description, duration_minutes, all_day, timezone, status, confirmed_slot_id, version`;
 
 export async function getPublicEvent(id: string): Promise<PublicEvent | null> {
   if (!EVENT_ID_RE.test(id)) return null;
   const d = await db();
-  const [row] = await d.query<EventRow>(`select ${EVENT_COLS} from events where id = $1`, [id]);
-  return row ? loadEvent(d.query, row) : null;
+  return d.tx(async (q) => {
+    const [row] = await q<EventRow>(`select ${EVENT_COLS} from events where id = $1 and ${ACTIVE_EVENT} for share`, [id]);
+    return row ? loadEvent(q, row) : null;
+  });
 }
 
-export async function getEventByAdminToken(token: string): Promise<PublicEvent | null> {
+export async function resolveLegacyToken(token: string) {
   if (!TOKEN_RE.test(token)) return null;
-  const d = await db();
-  const [row] = await d.query<EventRow>(`select ${EVENT_COLS} from events where admin_token_hash = $1`, [hashToken(token)]);
-  return row ? loadEvent(d.query, row) : null;
+  const [row] = await (await db()).query<{ id: string }>(
+    `select id from events where admin_token_hash = $1 and ${ACTIVE_EVENT}`, [hashToken(token)],
+  );
+  return row ?? null;
 }
 
 async function slotIdsOf(q: Query, eventId: string): Promise<string[]> {
@@ -172,10 +175,16 @@ async function slotIdsOf(q: Query, eventId: string): Promise<string[]> {
   return rows.map((r) => r.id);
 }
 
-async function lockOpenEvent(q: Query, eventId: string) {
-  const [ev] = await q<{ status: string }>(`select status from events where id = $1 for update`, [eventId]);
+// 同じ行を先にロックしてから、表示時の日程の版を照合。解除後も古い操作は再利用できない。
+async function lockEvent(q: Query, id: string, version: number, expected?: EventRow["status"]) {
+  if (!EVENT_ID_RE.test(id)) throw new NotFoundError();
+  const [ev] = await q<Pick<EventRow, "status" | "version">>(
+    `select status, version from events where id = $1 and ${ACTIVE_EVENT} for update`, [id],
+  );
   if (!ev) throw new NotFoundError();
-  if (ev.status !== "open") throw new ConflictError("日程が確定したため、回答を受け付けていません");
+  if (ev.version !== version || (expected && ev.status !== expected)) {
+    throw new ConflictError("日程の状態が変わりました。ページを再読み込みしてください");
+  }
 }
 
 // 回答を全候補分（参加は yes、それ以外は no）で書き直す。行があることが「回答済み」を表す
@@ -192,17 +201,20 @@ async function writeAvailability(q: Query, eventId: string, participantId: strin
 }
 
 export async function getSlotIds(eventId: string): Promise<string[]> {
-  return slotIdsOf((await db()).query, eventId);
+  if (!EVENT_ID_RE.test(eventId)) throw new NotFoundError();
+  const d = await db();
+  if (!(await d.query(`select 1 from events where id = $1 and ${ACTIVE_EVENT}`, [eventId])).length) throw new NotFoundError();
+  return slotIdsOf(d.query, eventId);
 }
 
 export const MAX_PARTICIPANTS = 200;
 
-export async function addParticipant(eventId: string, input: ParticipantInput) {
+export async function addParticipant(eventId: string, input: ParticipantInput, version: number) {
   const id = newRowId();
   const editToken = newSecretToken();
   const d = await db();
   await d.tx(async (q) => {
-    await lockOpenEvent(q, eventId);
+    await lockEvent(q, eventId, version, "open");
     const [c] = await q<{ n: number; recent: number }>(
       `select count(*)::int as n, count(*) filter (where created_at > now() - interval '10 minutes')::int as recent
        from participants where event_id = $1`,
@@ -222,35 +234,43 @@ export async function addParticipant(eventId: string, input: ParticipantInput) {
   return { participantId: id, editToken };
 }
 
-async function authParticipant(q: Query, eventId: string, participantId: string, token: string) {
+async function authParticipant(q: Query, eventId: string, participantId: string, token: string, revision?: number) {
   if (!EVENT_ID_RE.test(eventId) || !ROW_ID_RE.test(participantId)) throw new NotFoundError();
   if (!TOKEN_RE.test(token)) throw new ForbiddenError();
-  const [p] = await q<{ id: string; name: string; edit_token_hash: string }>(
-    `select id, name, edit_token_hash from participants where id = $1 and event_id = $2`,
+  const [p] = await q<{ id: string; name: string; revision: number; edit_token_hash: string }>(
+    `select id, name, revision, edit_token_hash from participants
+     where id = $1 and event_id = $2 and exists (select 1 from events where id = $2 and ${ACTIVE_EVENT}) for share`,
     [participantId, eventId],
   );
   if (!p) throw new NotFoundError();
   if (!token || !tokenMatches(token, p.edit_token_hash)) throw new ForbiddenError();
+  if (revision !== undefined && p.revision !== revision) {
+    throw new ConflictError("この回答は別の画面で更新されました。再読み込みしてください");
+  }
   return p;
 }
 
 export async function getOwnParticipant(eventId: string, participantId: string, token: string) {
   const d = await db();
-  const p = await authParticipant(d.query, eventId, participantId, token);
-  const rows = await d.query<{ slot_id: string; value: StoredAnswer }>(
-    `select slot_id, value from answers where participant_id = $1`,
-    [p.id],
-  );
-  const { answered, available } = toParticipant(p, rows);
-  return { name: p.name, answered, available };
+  return d.tx(async (q) => {
+    // 版と回答の組み合わせが読み取り中に変わらないようにする。
+    const p = await authParticipant(q, eventId, participantId, token);
+    const rows = await q<{ slot_id: string; value: StoredAnswer }>(
+      `select slot_id, value from answers where participant_id = $1`, [p.id],
+    );
+    const { answered, available } = toParticipant(p, rows);
+    return { name: p.name, revision: p.revision, answered, available };
+  });
 }
 
+type WriteVersions = { version: number; revision: number };
+
 // firstAnswer: 未回答だった参加者が初めて回答した（利用状況の投票者数に使う。編集では数えない）
-export async function updateParticipant(eventId: string, participantId: string, token: string, input: ParticipantInput) {
+export async function updateParticipant(eventId: string, participantId: string, token: string, input: ParticipantInput, { version, revision }: WriteVersions) {
   const d = await db();
   return d.tx(async (q) => {
-    await lockOpenEvent(q, eventId);
-    await authParticipant(q, eventId, participantId, token);
+    await lockEvent(q, eventId, version, "open");
+    await authParticipant(q, eventId, participantId, token, revision);
     let firstAnswer = false;
     if (input.name !== undefined) await q(`update participants set name = $1 where id = $2`, [input.name, participantId]);
     if (input.available) {
@@ -258,47 +278,36 @@ export async function updateParticipant(eventId: string, participantId: string, 
       await writeAvailability(q, eventId, participantId, input.available);
       await refreshEventStats(q, eventId);
     }
-    await q(`update participants set updated_at = now() where id = $1`, [participantId]);
-    return { firstAnswer };
+    await q(`update participants set updated_at = now(), revision = revision + 1 where id = $1`, [participantId]);
+    return { firstAnswer, revision: revision + 1 };
   });
 }
 
-// 開催日時を確定する。確定済みなら ConflictError
-export async function confirmEvent(adminToken: string, slotId: string) {
-  if (!TOKEN_RE.test(adminToken)) throw new NotFoundError();
+// null は確定解除。候補・回答・保存期限は変更しない。
+export async function changeSchedule(id: string, version: number, slotId: string | null) {
   const d = await db();
-  return d.tx(async (q) => {
-    const [ev] = await q<{ id: string; status: string }>(
-      `select id, status from events where admin_token_hash = $1 for update`,
-      [hashToken(adminToken)],
+  await d.tx(async (q) => {
+    await lockEvent(q, id, version, slotId ? "open" : "confirmed");
+    if (slotId && !(await q("select 1 from slots where id = $1 and event_id = $2", [slotId, id])).length) {
+      throw new NotFoundError();
+    }
+    await q(
+      `update events set status = $2, confirmed_slot_id = $3,
+       confirmed_at = case when $3::text is null then null else clock_timestamp() end,
+       version = version + 1 where id = $1`,
+      [id, slotId ? "confirmed" : "open", slotId],
     );
-    if (!ev) throw new NotFoundError();
-    if (ev.status !== "open") throw new ConflictError("すでに日程が確定しています");
-    const [slot] = await q(`select id from slots where id = $1 and event_id = $2`, [slotId, ev.id]);
-    if (!slot) throw new NotFoundError();
-    await q(`update events set status = 'confirmed', confirmed_slot_id = $1, confirmed_at = now() where id = $2`, [
-      slotId,
-      ev.id,
-    ]);
-    await refreshEventStats(q, ev.id);
-    return { eventId: ev.id };
+    await refreshEventStats(q, id);
   });
 }
 
 // 参加者本人による回答の削除（編集トークンで本人確認）。確定後も削除できる
-export async function deleteParticipant(eventId: string, participantId: string, token: string) {
+export async function deleteParticipant(eventId: string, participantId: string, token: string, { version, revision }: WriteVersions) {
   const d = await db();
   await d.tx(async (q) => {
-    await authParticipant(q, eventId, participantId, token);
+    await lockEvent(q, eventId, version);
+    await authParticipant(q, eventId, participantId, token, revision);
     await q(`delete from participants where id = $1`, [participantId]);
     await refreshEventStats(q, eventId);
   });
-}
-
-// 主催者によるイベントの削除（管理トークンで本人確認）。候補・参加者・回答もまとめて削除する
-export async function deleteEvent(adminToken: string) {
-  if (!TOKEN_RE.test(adminToken)) throw new NotFoundError();
-  const d = await db();
-  const rows = await d.query(`delete from events where admin_token_hash = $1 returning id`, [hashToken(adminToken)]);
-  if (rows.length === 0) throw new NotFoundError();
 }

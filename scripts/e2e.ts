@@ -1,8 +1,9 @@
-// 主催者1人・参加者4人で、作成→投票→編集→確定→ICSまでをAPI経由で検証する
+// 参加者4人で、作成→投票→編集→確定→ICSまでをAPI経由で検証する
 // 使い方: BASE_URL=http://localhost:3000 npm run e2e
 import assert from "node:assert/strict";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
+assert.ok(["localhost", "127.0.0.1", "[::1]"].includes(new URL(BASE).hostname), "検証専用のローカルサーバーで実行してください");
 
 // 1回の実行で各操作の回数制限（IPごと）に達しないよう、リクエストごとに別の送信元として扱う
 // 回数制限そのものは別途確認する。本番のサーバーには実行しない
@@ -31,7 +32,7 @@ const day = (n: number, h: number) => {
   return d.toISOString();
 };
 
-// 1. 主催者がイベントを作成
+// 1. イベントを作成
 const created = await call("POST", "/api/events", {
   title: "E2E 定例会議",
   description: "議題: 予算",
@@ -40,7 +41,8 @@ const created = await call("POST", "/api/events", {
   starts: [day(3, 1), day(3, 5), day(4, 1)],
 });
 assert.equal(created.status, 201, created.text);
-const { id, adminToken } = created.json;
+const { id } = created.json;
+assert.deepEqual(Object.keys(created.json), ["id"]);
 console.log("作成", id);
 const allDayCreated = await call("POST", "/api/events", {
   title: "E2E 終日",
@@ -92,7 +94,13 @@ assert.equal((await reg({ name: "x", available: ["unknown"] })).status, 400);
 // 鈴木は登録後にクリックごとに自動保存（最後の状態が残る）
 const pb = `/api/events/${id}/responses/${b.json.participantId}`;
 const tb = { "x-edit-token": b.json.editToken };
-for (const av of [[s2], [s2, s3], [s3]]) assert.equal((await call("PUT", pb, { available: av }, tb)).status, 200);
+for (const [i, available] of [[s2], [s2, s3], [s3]].entries()) {
+  const saved = await call("PUT", pb, { available }, { ...tb, "x-response-revision": String(i) });
+  assert.equal(saved.status, 200);
+  assert.equal(saved.json.revision, i + 1);
+}
+assert.equal((await call("PUT", pb, { available: [] }, tb)).status, 409);
+assert.equal((await call("DELETE", pb, undefined, tb)).status, 409);
 
 // 3. 旧クライアントが送ったメールアドレスは保存・返却されず、未回答と全候補不参加が区別される
 const pub = await call("GET", `/api/events/${id}`);
@@ -118,7 +126,9 @@ assert.equal(own2.json.name, "佐藤花子");
 assert.equal(own2.text.includes("example.com"), false);
 assert.deepEqual(own2.json.available.sort(), [s1, s3].sort());
 
-// 5. 管理API: 不正トークンは404、正しいトークンで集計取得
+// 5. 共有URLから日程を変更する
+const schedule = (eventId: string, version: number, slotId?: string) =>
+  call("POST", `/api/events/${eventId}/schedule`, { action: slotId ? "confirm" : "reopen", version, slotId });
 const adminH = (t: string) => ({ "x-admin-token": t });
 
 // 0分の点の予定を作成し、投票・確定後も時刻を引き延ばさない
@@ -130,12 +140,11 @@ const pointPath = `/api/events/${point.json.id}`;
 const pointSlot = (await call("GET", pointPath)).json.slots[0];
 assert.equal(pointSlot.start, pointSlot.end);
 assert.equal((await reg2(point.json.id, { name: "参加者", available: [pointSlot.id] })).status, 201);
-assert.equal((await call("POST", "/api/admin/confirm", { slotId: pointSlot.id }, adminH(point.json.adminToken))).status, 200);
+assert.equal((await schedule(point.json.id, 0, pointSlot.id)).status, 200);
 const pointIcs = await call("GET", `${pointPath}/ics`);
 assert.equal(pointIcs.status, 200);
 assert.match(pointIcs.text, /DTSTART:/);
 assert.doesNotMatch(pointIcs.text, /DTEND/);
-await call("DELETE", "/api/admin", undefined, adminH(point.json.adminToken));
 
 // 終日イベントも日単位の候補で投票・確定し、ICSに日付として出力する
 const allDaySlot = allDayEvent.slots[0].id;
@@ -144,12 +153,8 @@ const allDayResponse = await call("POST", `/api/events/${allDayCreated.json.id}/
   available: [allDaySlot],
 });
 assert.equal(allDayResponse.status, 201, allDayResponse.text);
-const allDayConfirmed = await call(
-  "POST",
-  "/api/admin/confirm",
-  { slotId: allDaySlot },
-  adminH(allDayCreated.json.adminToken),
-);
+const allDayConfirmed = await schedule(allDayCreated.json.id, 0, allDaySlot);
+
 assert.equal(allDayConfirmed.status, 200, allDayConfirmed.text);
 const allDayIcs = await call("GET", `/api/events/${allDayCreated.json.id}/ics`);
 assert.equal(allDayIcs.status, 200, allDayIcs.text);
@@ -161,20 +166,16 @@ assert.deepEqual(allDayPublic.json.participants[0].available, [allDaySlot]);
 
 assert.equal((await call("GET", "/api/admin", undefined, adminH("x".repeat(32)))).status, 404);
 assert.equal((await call("GET", "/api/admin")).status, 404);
-const adm = await call("GET", "/api/admin", undefined, adminH(adminToken));
-assert.equal(adm.status, 200);
-assert.equal("emailCount" in adm.json || "emailEnabled" in adm.json, false);
-assert.equal(adm.text.includes("example.com"), false);
 
 // 確定前のICSは取得できない
 assert.equal((await call("GET", `/api/events/${id}/ics`)).status, 404);
 
-// 6. 主催者が日程を確定（最多は s3）
-assert.equal((await call("POST", "/api/admin/confirm", { slotId: s3 }, adminH("y".repeat(32)))).status, 404);
-const conf = await call("POST", "/api/admin/confirm", { slotId: s3 }, adminH(adminToken));
-assert.equal(conf.status, 200, conf.text);
-assert.deepEqual(conf.json, { ok: true });
-assert.equal((await call("POST", "/api/admin/confirm", { slotId: s1 }, adminH(adminToken))).status, 409);
+// 6. 同時確定は片方だけ成功する
+assert.equal((await call("POST", `/api/events/${id}/schedule`, { action: "confirm", slotId: s3 })).status, 400);
+assert.equal((await call("POST", `/api/events/${id}/schedule`, { action: "unknown", version: 0 })).status, 400);
+const race = await Promise.all([schedule(id, 0, s3), schedule(id, 0, s3)]);
+assert.deepEqual(race.map(r => r.status).sort(), [200, 409]);
+assert.equal((await schedule(id, 0, s1)).status, 409);
 
 // 7. 確定後は投票・編集を受け付けない
 assert.equal((await reg({ name: "山田", available: [s1] })).status, 409);
@@ -202,17 +203,33 @@ assert.equal((await call("POST", "/api/google/freebusy", { timeMin: day(0, 0), t
 const big = await call("POST", "/api/events", { title: "x", description: "a".repeat(40_000), durationMinutes: 60, timezone: "Asia/Tokyo", starts: [day(3, 1)] });
 assert.equal(big.status, 413);
 
-// 11. 削除: 参加者本人による回答の削除（他人のトークンは拒否）、主催者によるイベントの削除
+// 11. 削除: 参加者本人による回答の削除（他人のトークンは拒否）
 const pd = `/api/events/${id}/responses/${d.json.participantId}`;
-assert.equal((await call("DELETE", pd, undefined, { "x-edit-token": a.json.editToken })).status, 403);
-assert.equal((await call("DELETE", pd, undefined, { "x-edit-token": d.json.editToken })).status, 200);
+assert.equal((await call("DELETE", pd, undefined, { "x-event-version": "1", "x-edit-token": a.json.editToken })).status, 403);
+assert.equal((await call("DELETE", pd, undefined, { "x-event-version": "1", "x-edit-token": d.json.editToken })).status, 200);
 assert.equal((await call("GET", `/api/events/${id}`)).json.participants.length, 3);
-assert.equal((await call("DELETE", "/api/admin", undefined, adminH("z".repeat(32)))).status, 404);
-assert.equal((await call("DELETE", "/api/admin", undefined, adminH(adminToken))).status, 200);
-assert.equal((await call("GET", `/api/events/${id}`)).status, 404);
-assert.equal((await call("GET", "/api/admin", undefined, adminH(adminToken))).status, 404);
-
-console.log(`OK イベント ${id} の作成から削除まで完了`);
+assert.equal((await call("DELETE", "/api/admin", undefined, adminH("z".repeat(32)))).status, 405);
+assert.equal((await call("DELETE", `/api/events/${id}`)).status, 405);
+assert.equal((await call("POST", "/api/admin/confirm", { slotId: s1 })).status, 404);
+const get = async () => (await call("GET", `/api/events/${id}`)).json;
+const before = await get();
+assert.equal(before.version, 1);
+const reopens = await Promise.all([schedule(id, 1), schedule(id, 1)]);
+assert.deepEqual(reopens.map(r => r.status).sort(), [200, 409]);
+const after = await get();
+assert.equal(after.version, 2);
+assert.equal(after.status, "open");
+assert.equal(after.confirmedSlotId, null);
+assert.deepEqual(after.slots, before.slots);
+assert.deepEqual(after.participants, before.participants);
+assert.equal((await call("GET", `/api/events/${id}/ics`)).status, 404);
+assert.equal((await schedule(id, 0, s1)).status, 409);
+assert.equal((await call("PUT", pa, { available: [] }, { "x-edit-token": a.json.editToken })).status, 409);
+assert.equal((await call("PUT", pa, { available: [s1] }, { "x-edit-token": a.json.editToken, "x-event-version": "2", "x-response-revision": "1" })).status, 200);
+assert.equal((await schedule(id, 2, s1)).status, 200);
+assert.equal((await schedule(id, 1)).status, 409);
+assert.equal((await get()).confirmedSlotId, s1);
+console.log("OK 確定・解除・再投票・再確定と競合防止");
 
 // 12. セキュリティ: 不正な入力・権限・CSRF・応答内容
 const raw = (path: string, init: RequestInit) =>
@@ -243,7 +260,9 @@ assert.equal((await raw("/api/events", { method: "POST", headers: { "Content-Typ
 // CSRF: クロスサイトからの状態変更は 403（ブラウザが付ける Origin / Sec-Fetch-Site で判定）
 assert.equal((await call("POST", "/api/events", evil, { Origin: "https://evil.example" })).status, 403);
 assert.equal((await call("POST", "/api/google/disconnect", {}, { "Sec-Fetch-Site": "cross-site" })).status, 403);
-assert.equal((await call("DELETE", "/api/admin", undefined, { ...adminH(ev2.adminToken), Origin: "https://evil.example" })).status, 403);
+for (const action of ["confirm", "reopen"]) {
+  assert.equal((await call("POST", `/api/events/${ev2.id}/schedule`, { action, slotId: e2.slots[0].id, version: 0 }, { Origin: "https://evil.example" })).status, 403);
+}
 assert.equal((await call("GET", `/api/events/${ev2.id}`)).status, 200);
 
 // 別イベントの権限では操作できない
@@ -253,8 +272,9 @@ assert.equal((await call("GET", `/api/events/${ev3.id}/responses/${p2.participan
 assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [] }, { "x-edit-token": p3.editToken })).status, 403);
 assert.equal((await call("DELETE", `/api/events/${ev2.id}/responses/${p2.participantId}`, undefined, { "x-edit-token": p3.editToken })).status, 403);
 assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [e3.slots[0].id] }, { "x-edit-token": p2.editToken })).status, 400);
-assert.equal((await call("POST", "/api/admin/confirm", { slotId: e2.slots[0].id }, adminH(ev3.adminToken))).status, 404);
-assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [] }, { "x-admin-token": ev2.adminToken })).status, 403);
+assert.equal((await schedule(ev3.id, 0, e2.slots[0].id)).status, 404);
+assert.equal((await call("PUT", `/api/events/${ev2.id}/responses/${p2.participantId}`, { available: [] }, adminH("x".repeat(32)))).status, 403);
+
 assert.equal((await call("GET", `/api/events/${ev2.id}/responses/${p2.participantId}`)).status, 403);
 // 形式外のID・トークン
 assert.equal((await call("GET", `/api/events/${encodeURIComponent("x' or '1'='1")}`)).status, 404);
@@ -271,12 +291,10 @@ assert.ok(e2b.participants.some((p: any) => p.name === inj.slice(0, 50)));
 const html = await call("GET", `/e/${ev2.id}`);
 assert.equal(html.text.includes("<script>alert(1)"), false);
 
-// 公開API・管理APIにトークンやハッシュを含めない
-for (const r of [await call("GET", `/api/events/${ev2.id}`), await call("GET", "/api/admin", undefined, adminH(ev2.adminToken))]) {
-  assert.equal(/token|hash/i.test(r.text), false, r.text.slice(0, 200));
-  assert.equal(r.text.includes(ev2.adminToken), false);
-  assert.equal(r.text.includes(p2.editToken), false);
-}
+// 公開APIにトークンやハッシュを含めない
+const publicResponse = await call("GET", `/api/events/${ev2.id}`);
+assert.equal(/token|hash/i.test(publicResponse.text), false);
+assert.equal(publicResponse.text.includes(p2.editToken), false);
 
 // ページのセキュリティヘッダー（CSP は nonce 付きで、ページ内の script はすべて nonce を持つ）
 const top = await raw("/", {});
@@ -324,7 +342,4 @@ if (gs.json.configured) {
   console.log("google oauth 開始・state 検証 OK");
 }
 
-await call("DELETE", "/api/admin", undefined, adminH(ev2.adminToken));
-await call("DELETE", "/api/admin", undefined, adminH(ev3.adminToken));
-await call("DELETE", "/api/admin", undefined, adminH(allDayCreated.json.adminToken));
 console.log("OK セキュリティ検証");

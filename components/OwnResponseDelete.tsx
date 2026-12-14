@@ -6,9 +6,10 @@ import { TrashIcon } from "./icons.tsx";
 import { clearCreds, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
 
 // 日程確定後のページで、このブラウザ（または編集用URL）で回答した本人が自分の回答を削除する
-export function OwnResponseDelete({ eventId }: { eventId: string }) {
+export function OwnResponseDelete({ eventId, version }: { eventId: string; version: number }) {
   const router = useRouter();
   const [creds, setCreds] = useState<Creds | null>(null);
+  const [revision, setRevision] = useState(0);
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -20,8 +21,13 @@ export function OwnResponseDelete({ eventId }: { eventId: string }) {
     if (!c) return;
     fetch(`/api/events/${eventId}/responses/${c.participantId}`, { headers: { "x-edit-token": c.token } })
       .then(async (r) => {
-        if (!r.ok) return clearCreds(eventId);
-        setName(((await r.json()) as { name: string }).name);
+        if (!r.ok) {
+          if (r.status === 403 || r.status === 404) clearCreds(eventId);
+          return;
+        }
+        const data = await r.json();
+        setName(data.name);
+        setRevision(data.revision);
         setCreds(c);
       })
       .catch(() => undefined);
@@ -36,8 +42,13 @@ export function OwnResponseDelete({ eventId }: { eventId: string }) {
     try {
       const r = await fetch(`/api/events/${eventId}/responses/${creds.participantId}`, {
         method: "DELETE",
-        headers: { "x-edit-token": creds.token },
+        headers: {
+          "x-event-version": String(version),
+          "x-response-revision": String(revision),
+          "x-edit-token": creds.token,
+        },
       });
+      if (r.status === 409) router.refresh();
       if (!r.ok) throw new Error();
       clearCreds(eventId);
       setCreds(null);

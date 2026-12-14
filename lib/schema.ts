@@ -1,10 +1,21 @@
+import { RETENTION_DAYS } from "./retention.ts";
+
+// 旧URLのあるイベントだけ、移行時の旧期限を下限として固定する。復元時も候補の挿入後に実行。
+export const BACKFILL_EXPIRY = `
+  update events e set legacy_expires_at = coalesce(
+    (select s.end_at from slots s where s.id = e.confirmed_slot_id and s.event_id = e.id),
+    (select max(s.end_at) from slots s where s.event_id = e.id),
+    e.created_at
+  ) + interval '${RETENTION_DAYS} days'
+  where admin_token_hash is not null and legacy_expires_at is null;`;
+
 // テーブル定義（起動時に create table if not exists で適用）、旧データの移行、保存期間切れの削除SQL
 // PostgreSQL と PGlite の双方で同じSQLを使う
 
 export const SCHEMA = `
 create table if not exists events (
   id text primary key,
-  admin_token_hash text not null unique,
+  admin_token_hash text unique,
   title text not null,
   description text not null default '',
   duration_minutes integer not null,
@@ -26,6 +37,10 @@ create table if not exists slots (
   end_at timestamptz not null
 );
 create index if not exists slots_event_idx on slots (event_id, start_at);
+alter table events alter column admin_token_hash drop not null;
+alter table events add column if not exists version integer not null default 0;
+alter table events add column if not exists legacy_expires_at timestamptz;
+${BACKFILL_EXPIRY}
 create table if not exists participants (
   id text primary key,
   event_id text not null references events(id) on delete cascade,
@@ -34,6 +49,7 @@ create table if not exists participants (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+alter table participants add column if not exists revision integer not null default 0;
 create index if not exists participants_event_idx on participants (event_id, created_at);
 create table if not exists answers (
   participant_id text not null references participants(id) on delete cascade,
@@ -95,11 +111,7 @@ export const STATS_EVENT_UPSERT_SQL = `
     duration_minutes = excluded.duration_minutes, all_day = excluded.all_day, slots = excluded.slots,
     voters = excluded.voters, confirmed = excluded.confirmed, confirm_minutes = excluded.confirm_minutes`;
 
-// $1: 保存日数。最終候補日（確定後は開催日）の終了から保存日数を過ぎたイベントを削除する（候補・参加者・回答は cascade で削除）
-export const PURGE_SQL = `
-  delete from events e
-  where coalesce(
-    (select s.end_at from slots s where s.id = e.confirmed_slot_id),
-    (select max(s.end_at) from slots s where s.event_id = e.id),
-    e.created_at
-  ) < now() - make_interval(days => $1)`;
+// PostgreSQLのタイムゾーンや夏時間に関係なく、新規イベントは作成から90×24時間。
+const expiry = `greatest(created_at + interval '${RETENTION_DAYS * 24} hours', legacy_expires_at)`;
+export const ACTIVE_EVENT = `${expiry} > clock_timestamp()`;
+export const PURGE_SQL = `delete from events e where ${expiry} <= statement_timestamp()`;

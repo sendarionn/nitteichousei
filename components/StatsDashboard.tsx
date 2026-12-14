@@ -133,7 +133,7 @@ function Body({ d }: { d: PublicStats }) {
         <Card label="ページ閲覧（PV）" value={num(c.pv)} note="延べ表示回数。人数ではない" />
         <Card label="作成されたイベント" value={num(c.created)} />
         <Card label="投票した参加者" value={num(c.voters)} note="イベントごとの延べ人数" />
-        <Card label="確定されたイベント" value={num(c.confirmed)} />
+        <Card label="確定済みイベント（作成日基準）" value={num(c.confirmed)} />
         <RateCard label="日程確定率" r={e.confirmRate} min={min} note="期間内に作成されたイベントのうち、現時点で確定済み。最近作成された未確定のイベントを含む" />
         <RateCard label="投票のあったイベント" r={e.votedRate} min={min} note="期間内に作成されたイベントのうち、1人以上が回答" />
       </div>
@@ -144,7 +144,7 @@ function Body({ d }: { d: PublicStats }) {
           <Series title="ページ閲覧（PV）" keys={d.series.keys} values={d.series.pv} />
           <Series title="作成されたイベント" keys={d.series.keys} values={d.series.created} />
           <Series title="投票した参加者" keys={d.series.keys} values={d.series.voters} />
-          <Series title="確定されたイベント" keys={d.series.keys} values={d.series.confirmed} />
+          <Series title="確定済みイベント（作成日基準）" keys={d.series.keys} values={d.series.confirmed} />
         </div>
       </section>
 

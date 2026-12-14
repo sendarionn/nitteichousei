@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { formatEventRange, formatTime } from "@/lib/time.ts";
 import { tallyWithOwn, type PublicEvent } from "@/lib/types.ts";
 import { isBusy } from "./candidateRange.ts";
+import { ConfirmSchedule } from "./Schedule.tsx";
 import { CopyField } from "./CopyField.tsx";
 import { clearCreds, editUrl, loadCreds, saveCreds, takeCredsFromHash, type Creds } from "./creds.ts";
 import { useBusy, useGoogle } from "./google.ts";
@@ -43,6 +44,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
   // 自動保存は1件ずつ順に送り、最後の選択内容が必ず保存されるようにする
   const credsRef = useRef<Creds | null>(null);
   const pending = useRef<string[] | null>(null);
+  const revision = useRef(0);
   const inflight = useRef(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 利用状況: 前回の保存以降にドラッグで選択したかを保存リクエストに付ける（サーバーは初めての回答のときだけ数える）
@@ -64,17 +66,23 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     try {
       const r = await fetch(`/api/events/${ev.id}/responses/${c.participantId}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", "x-edit-token": c.token },
+        headers: {
+          "Content-Type": "application/json",
+          "x-event-version": String(ev.version),
+          "x-response-revision": String(revision.current),
+          "x-edit-token": c.token,
+        },
         body: JSON.stringify({ available, ...meta }),
       });
       if (!r.ok) {
-        // 確定済み（409）の場合だけ理由を表示する
+        // 日程または自分の回答が別の画面で更新された場合は上書きしない
         if (r.status === 409) {
           router.refresh();
           throw new Error(await errorOf(r, "保存できませんでした"));
         }
         throw new Error("保存できませんでした");
       }
+      revision.current = (await r.json()).revision;
       setAnswered(true);
       dragSaved(meta);
       if (!pending.current) {
@@ -91,9 +99,10 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     }
     inflight.current = false;
     if (pending.current) void flush();
-  }, [ev.id, router]);
+  }, [ev.id, ev.version, router]);
 
   function queueSave(available: string[]) {
+    setSave("saving");
     pending.current = available;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => void flush(), 300);
@@ -104,14 +113,18 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     if (fromHash) saveCreds(ev.id, fromHash);
     const c = fromHash ?? loadCreds(ev.id);
     if (!c) return;
-    fetch(`/api/events/${ev.id}/responses/${c.participantId}`, { headers: { "x-edit-token": c.token } })
+    const controller = new AbortController();
+    fetch(`/api/events/${ev.id}/responses/${c.participantId}`, { signal: controller.signal, headers: { "x-edit-token": c.token } })
       .then(async (r) => {
         if (!r.ok) {
+          if (r.status !== 403 && r.status !== 404) return;
           clearCreds(ev.id);
           if (fromHash) setFormError("編集用URLが正しくありません");
           return;
         }
-        const j = (await r.json()) as { name: string; answered: boolean; available: string[] };
+        const j = (await r.json()) as { revision: number; name: string; answered: boolean; available: string[] };
+        if (controller.signal.aborted) return;
+        revision.current = j.revision;
         setCreds(c);
         setRegisteredName(j.name);
         setName(j.name);
@@ -119,6 +132,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
         setAnswered(j.answered);
       })
       .catch(() => undefined);
+    return () => controller.abort();
   }, [ev.id]);
 
   function toggle(slotId: string) {
@@ -162,17 +176,19 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
       const meta = answering && !available ? dragMeta() : {};
       const r = await fetch(`/api/events/${ev.id}/responses`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "x-event-version": String(ev.version), "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
           available: answering ? sel : undefined,
           ...meta,
         }),
       });
+      if (r.status === 409) router.refresh();
       if (!r.ok) throw new Error(await errorOf(r, "登録できませんでした"));
       dragSaved(meta);
       const j = (await r.json()) as { participantId: string; editToken: string };
       const c = { participantId: j.participantId, token: j.editToken };
+      revision.current = 0;
       saveCreds(ev.id, c);
       setCreds(c);
       setRegisteredName(name.trim());
@@ -196,10 +212,17 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     try {
       const r = await fetch(`/api/events/${ev.id}/responses/${creds.participantId}`, {
         method: "PUT",
-        headers: { "Content-Type": "application/json", "x-edit-token": creds.token },
+        headers: {
+          "Content-Type": "application/json",
+          "x-event-version": String(ev.version),
+          "x-response-revision": String(revision.current),
+          "x-edit-token": creds.token,
+        },
         body: JSON.stringify({ name }),
       });
+      if (r.status === 409) router.refresh();
       if (!r.ok) throw new Error(await errorOf(r, "保存できませんでした"));
+      revision.current = (await r.json()).revision;
       setRegisteredName(name.trim());
       setProfileOpen(false);
       router.refresh();
@@ -218,8 +241,13 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
     try {
       const r = await fetch(`/api/events/${ev.id}/responses/${creds.participantId}`, {
         method: "DELETE",
-        headers: { "x-edit-token": creds.token },
+        headers: {
+          "x-event-version": String(ev.version),
+          "x-response-revision": String(revision.current),
+          "x-edit-token": creds.token,
+        },
       });
+      if (r.status === 409) router.refresh();
       if (!r.ok) throw new Error(await errorOf(r, "削除できませんでした"));
       startNew();
       router.refresh();
@@ -339,7 +367,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
             </p>
           )}
           <div className="actions">
-            <button type="submit" className="primary" disabled={busyAction}>
+            <button type="submit" className="primary" disabled={busyAction || save === "saving"}>
               {creds ? "保存" : "登録"}
             </button>
             {creds && (
@@ -356,7 +384,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
             <p>
               <strong>{registeredName}</strong> さんとして回答中
             </p>
-            <button type="button" className="icon-button plain" aria-label="自分の回答を削除" onClick={removeOwn} disabled={busyAction}>
+            <button type="button" className="icon-button plain" aria-label="自分の回答を削除" onClick={removeOwn} disabled={busyAction || save === "saving"}>
               <TrashIcon />
             </button>
           </div>
@@ -383,6 +411,7 @@ export function VoteForm({ ev }: { ev: PublicEvent }) {
           )}
         </section>
       )}
+      <ConfirmSchedule ev={ev} google={google} disabled={busyAction || save === "saving" || save === "error"} />
     </div>
   );
 }

@@ -61,6 +61,7 @@ export const LIMITS = {
   // イベントごと（IPを変えても同じイベントへの集中を抑える）
   eventRead: { limit: 3000, windowMs: 10 * MIN },
   eventRegister: { limit: 100, windowMs: 10 * MIN },
+  eventSchedule: { limit: 40, windowMs: 10 * MIN },
   eventWrite: { limit: 1500, windowMs: 10 * MIN },
   // サービス全体
   createEventGlobal: { limit: 200, windowMs: 60 * MIN },
@@ -98,7 +99,7 @@ export function limitKey(name: LimitName, key: string) {
 }
 
 // 書き込み系の共通制限: IP単位の操作別上限、イベント単位（指定時）、サービス全体
-export function limitWrite(req: Request, name: LimitName, event?: { id: string; limit: "eventRegister" | "eventWrite" }) {
+export function limitWrite(req: Request, name: LimitName, event?: { id: string; limit: "eventRegister" | "eventWrite" | "eventSchedule" }) {
   limitRequest(req, name);
   // 形式外のIDごとにカウンターを作らない（存在しないイベントは後段で404）
   if (event) limitKey(event.limit, /^[0-9A-Za-z]{12}$/.test(event.id) ? event.id : "invalid");

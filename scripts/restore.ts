@@ -2,7 +2,7 @@
 // 使い方: DATABASE_URL=... node scripts/restore.ts backups/2026-12-13.json
 import { readFileSync } from "node:fs";
 import pg from "pg";
-import { SCHEMA } from "../lib/schema.ts";
+import { BACKFILL_EXPIRY, SCHEMA } from "../lib/schema.ts";
 
 const file = process.argv[2];
 const url = process.env.DATABASE_URL;
@@ -29,6 +29,7 @@ try {
       );
     }
   }
+  await client.query(BACKFILL_EXPIRY);
   await client.query("commit");
   console.log(`復元完了: ${Object.entries(data).map(([t, r]) => `${t} ${r.length}件`).join(", ")}`);
 } catch (e) {
