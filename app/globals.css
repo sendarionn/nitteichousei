@@ -165,6 +165,7 @@ select { width: auto; min-width: 10rem; }
 .duration-field output { text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* 端のラベルを収め、目盛りの両端をつまみの中心に合わせる */
 .duration-field {
+  isolation: isolate;
   --thumb-width: 5px;
   --scale-inset: 1rem;
   display: grid;
@@ -175,6 +176,7 @@ select { width: auto; min-width: 10rem; }
 .duration-field output, .duration-slider, .duration-scale { grid-column: 1; }
 .all-day-label { grid-area: 2 / 2; text-align: center; margin: 0; }
 .duration-slider {
+  z-index: 1;
   width: calc(100% - 2 * var(--scale-inset));
   margin: 0 var(--scale-inset);
   --duration-progress: 0%;
