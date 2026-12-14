@@ -304,8 +304,6 @@ select { width: auto; min-width: 10rem; }
 }
 input:focus-visible, textarea:focus-visible, select:focus-visible { outline-offset: 1px; }
 input[aria-invalid="true"] { border: 2px solid var(--fg); }
-.label-with-required { display: flex; align-items: center; gap: 8px; }
-.tag-required { margin: 0; font-weight: 400; }
 
 button { font: inherit; cursor: pointer; color: inherit; }
 button:disabled { cursor: not-allowed; }
@@ -813,7 +811,6 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   font-size: 1.125rem;
   font-weight: 700;
 }
-.phase-title .tag { border-color: currentColor; }
 .phase-card:is(:focus-within, :active) {
   border-color: var(--accent, var(--fg));
   .phase-title {

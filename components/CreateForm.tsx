@@ -229,9 +229,7 @@ export function CreateForm() {
   return (
     <form ref={formRef} onSubmit={submit} noValidate>
       <div className="phase-card">
-        <label className="phase-title label-with-required" htmlFor="title">
-          イベント名<span className="tag tag-required">必須</span>
-        </label>
+        <label className="phase-title" htmlFor="title">イベント名</label>
         <input
           id="title"
           ref={titleRef}
