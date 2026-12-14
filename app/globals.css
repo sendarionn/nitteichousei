@@ -701,8 +701,6 @@ button.cal-point::after {
 /* 投票 */
 .vote-status { display: flex; gap: 4px 16px; align-items: center; flex-wrap: wrap; min-height: 44px; margin-top: 8px; font-size: 0.9rem; }
 .vote-status .error { margin: 0; }
-.vote-name { display: flex; align-items: center; gap: 8px; }
-.vote-name input { min-width: 0; }
 .best-count {
   display: inline-block;
   padding: 1px 7px;
