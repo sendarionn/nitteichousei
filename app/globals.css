@@ -713,11 +713,9 @@ button.cal-point::after {
   top: calc(100% + 1px);
   left: 50%;
   transform: translateX(-50%);
-  width: 12px;
+  width: 2px;
   height: var(--connector-height);
-  background:
-    radial-gradient(circle, var(--bg) 0 3px, var(--line-strong) 3px 5px, transparent 5px),
-    linear-gradient(var(--line-strong), var(--line-strong)) center / 2px 100% no-repeat;
+  background: var(--line-strong);
   pointer-events: none;
 }
 .landing-form button[type="submit"] {
