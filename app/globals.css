@@ -653,38 +653,22 @@ button.cal-point::after {
 .results { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.9rem; }
 .results th, .results td { padding: 8px 10px; white-space: nowrap; }
 .results thead th { font-weight: 600; background: var(--heading); }
-.results tbody tr:nth-child(even):not(.best) > * { background: var(--subtle); }
-.results .sticky {
+.results tbody tr:nth-child(even) > * { background: var(--subtle); }
+.results th:first-child {
   position: sticky;
   left: 0;
-  background: var(--bg);
-  text-align: left;
-  font-weight: 400;
   z-index: 1;
+  min-width: 5rem;
+  max-width: 7rem;
 }
-.results thead .sticky { background: var(--heading); }
-.results .num { text-align: center; width: 3rem; font-variant-numeric: tabular-nums; }
-.results .name { text-align: center; max-width: 7rem; overflow: hidden; text-overflow: ellipsis; }
-.results .mark { text-align: center; }
+.results tbody th { background: var(--bg); }
+.results .name { white-space: normal; overflow-wrap: anywhere; font-weight: 400; }
+.results .when-time { display: block; }
+.results td { text-align: center; }
+.results .totals > * { background: var(--control); font-weight: 700; font-variant-numeric: tabular-nums; }
 .results .mark-no, .results .mark-none { color: var(--muted); }
-.results tr.best th, .results tr.best td { font-weight: 700; background: var(--control); }
-.results tr.best .sticky { box-shadow: inset 4px 0 0 var(--fg); background: var(--control); }
 .results .sub { display: block; font-size: 0.7rem; font-weight: 400; color: var(--muted); }
-/* 投票者ページの一覧表: 日時・参加人数・自分の列を固定し、他の参加者の列を横スクロールする */
-.results-vote { --when-w: 12rem; --num-w: 3.5rem; --self-w: 4rem; }
-.results-vote .sticky { width: var(--when-w); min-width: var(--when-w); max-width: var(--when-w); border-right: 0; }
-.results-vote .num, .results-vote .self { position: sticky; z-index: 1; background: var(--bg); }
-.results-vote .num { left: var(--when-w); width: var(--num-w); min-width: var(--num-w); max-width: var(--num-w); }
-.results-vote .self {
-  left: calc(var(--when-w) + var(--num-w));
-  width: var(--self-w);
-  min-width: var(--self-w);
-  max-width: var(--self-w);
-  padding: 2px 4px;
-  text-align: center;
-}
-.results-vote thead .num, .results-vote thead .self { background: var(--heading); padding: 8px 4px; }
-.results-vote tr.best .num, .results-vote tr.best .self { background: var(--control); }
+.results .self { padding: 4px; }
 .self-mark {
   width: 100%;
   min-height: 40px;
@@ -863,10 +847,6 @@ body:has(.event-heading) .site-header, .event-heading { text-align: center; }
   .site-header { padding: 12px 16px; }
   main { padding: 4px 16px 64px; }
   .results th, .results td { padding: 8px 6px; }
-  .results .sticky { white-space: normal; min-width: 6.5rem; }
-  .results .when-time { display: block; }
-  .results .name { max-width: 5rem; }
-  .results-vote { --when-w: 6.5rem; --num-w: 2.75rem; --self-w: 3.25rem; }
   .connect-button, .cal-add { width: 100%; min-width: 0; }
   .duration-scale span:nth-child(even) { visibility: hidden; }
 }
