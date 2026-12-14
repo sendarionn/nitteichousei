@@ -10,7 +10,6 @@ export type SelfRow = {
   counts: Record<string, number>; // 自分の現在の選択を含む参加人数
 };
 
-// 候補日時ごとの参加人数。最多の候補は人数の反転表示と太字で示す
 // 未回答（名前のみ登録）の参加者は行見出しと各セルで区別する
 type Props = {
   ev: PublicEvent;
@@ -21,8 +20,7 @@ type Props = {
 };
 
 export function ResultsTable({ ev, self, targetId, onTargetChange, busyIds }: Props) {
-  const t = self.counts;
-  const best = bestSlotIds(t);
+  const best = bestSlotIds(self.counts);
   const others = ev.participants.filter((p) => p.id !== self.participantId);
   const wrap = useRef<HTMLDivElement>(null);
   const target = useRef<HTMLTableCellElement>(null);
@@ -80,15 +78,6 @@ export function ResultsTable({ ev, self, targetId, onTargetChange, busyIds }: Pr
             </tr>
           </thead>
           <tbody>
-            <tr className="totals">
-              <th scope="row">合計</th>
-              {slots.map(({ id }) => (
-                <td key={id} data-calendar-target={id === targetId || undefined}>
-                  {best.has(id) && <span className="visually-hidden">最多 </span>}
-                  <span className={best.has(id) ? "best-count" : undefined}>{t[id]}</span>
-                </td>
-              ))}
-            </tr>
             <tr>
               <th scope="row">
                 自分

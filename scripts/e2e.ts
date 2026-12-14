@@ -180,6 +180,7 @@ assert.match(page.text, /Googleカレンダーに追加/);
 assert.match(page.text, /calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
 assert.doesNotMatch(page.text, /開催日時を確定|確定を解除|outlook\.|Appleカレンダー|ICSファイル/);
 assert.equal((page.text.match(/class="calendar-target"/g) ?? []).length, 1);
+assert.doesNotMatch(page.text, /class="totals"|>合計<\/th>/);
 const resultRows = page.text.match(/<tbody>(.*?)<\/tbody>/s)?.[1].match(/<tr.*?<\/tr>/gs) ?? [];
 assert.ok(resultRows.length >= 3);
 for (const row of resultRows) assert.equal((row.match(/data-calendar-target="true"/g) ?? []).length, 1);

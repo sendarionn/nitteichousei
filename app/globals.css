@@ -663,32 +663,21 @@ button.cal-point::after {
 .results .name { white-space: normal; overflow-wrap: anywhere; font-weight: 400; }
 .results .when-time { display: block; }
 .results td { text-align: center; }
-.results .totals > * { background: var(--control); font-weight: 700; font-variant-numeric: tabular-nums; }
-.results .totals > * { border-block: 8px solid var(--panel); }
 .results .mark-no, .results .mark-none { color: var(--muted); }
 .results .sub { display: block; font-size: 0.7rem; font-weight: 400; color: var(--muted); }
 
 /* 投票 */
 .vote-status { display: flex; gap: 4px 16px; align-items: center; flex-wrap: wrap; min-height: 44px; margin-top: 8px; font-size: 0.9rem; }
 .vote-status .error { margin: 0; }
-.best-count {
-  display: inline-block;
-  padding: 1px 7px;
-  border-radius: 999px;
-  color: var(--on-fg);
-  background: var(--fg);
-  font-weight: 700;
-  font-size: .85rem;
-  white-space: nowrap;
-}
 .cal-best .cal-item-text, .cal-best .cal-item-sub { font-weight: 700; }
 .cal-best .cal-item-sub { text-decoration: underline; text-underline-offset: 2px; }
 
 /* Googleカレンダーに追加する候補 */
 .results thead .calendar-target,
-.results tbody td[data-calendar-target] { background: var(--fg); color: var(--on-fg); }
-.results .totals td[data-calendar-target] { border-block-color: var(--fg); }
-.results td[data-calendar-target] .best-count { background: var(--on-fg); color: var(--fg); }
+.results tbody td[data-calendar-target] {
+  background: color-mix(in srgb, var(--fg) 22%, var(--panel));
+  color: var(--fg);
+}
 .results .calendar-target .sub { color: inherit; }
 .results .calendar-option {
   background: transparent;
