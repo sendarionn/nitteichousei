@@ -54,7 +54,7 @@ export function ResultsTable({ ev, self, targetId, busyIds }: Props) {
                   <th key={id} scope="col" ref={active ? target : null} className={active ? "calendar-target" : undefined}>
                     {active && <span className="visually-hidden">登録先 </span>}
                     <When text={when} />
-                    {busyIds.has(id) && <span className="sub">予定あり</span>}
+                    {busyIds.has(id) && <span className="visually-hidden"> Googleカレンダーの予定と重複</span>}
                   </th>
                 );
               })}

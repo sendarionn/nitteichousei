@@ -143,9 +143,7 @@ const DayColumn = memo(
               );
             })}
           {busyBoxes.map((b, i) => (
-            <div key={`b${i}`} className="cal-busy" style={{ top: b.top, height: b.height }}>
-              {b.height >= 18 && <span>予定あり</span>}
-            </div>
+            <div key={`b${i}`} className="cal-busy" style={{ top: b.top, height: b.height }} role="img" aria-label="Googleカレンダーの予定" />
           ))}
           {p.items.map((it) => {
             const top = px(it.start.getTime());

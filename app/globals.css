@@ -10,7 +10,6 @@
   --past: #e8e8ec;
   --busy-a: #d9d9e0;
   --busy-b: #f0f0f3;
-  --busy-label: #f9f9fb;
   --range-bg: #e5e6e9;
   --remove-bg: #cdced6;
   --heat-1-bg: #e8e8ec;
@@ -37,7 +36,6 @@
     --past: #272a2d;
     --busy-a: #43484e;
     --busy-b: #212225;
-    --busy-label: #161719;
     --range-bg: #27272a;
     --remove-bg: #43484e;
     --heat-1-bg: #212225;
@@ -357,7 +355,6 @@ button:disabled { cursor: not-allowed; }
   vertical-align: 1px;
   font-weight: 600;
 }
-.tag-busy { color: var(--muted); font-weight: 400; margin-left: 6px; }
 
 /* カレンダー連携: カレンダー直上の主要ボタン */
 .google-bar {
@@ -577,7 +574,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-day .cal-cell.cal-in-range:not(.cal-past) { background: var(--range-bg); }
 /* 選択不可（過去） */
 .cal-cell.cal-past { background: var(--past); cursor: not-allowed; }
-/* Googleカレンダーの予定あり: 斜線と文言。候補選択を妨げない */
+/* Googleカレンダーの予定あり: 斜線のみ。候補選択を妨げない */
 .cal-busy {
   position: absolute;
   left: 0;
@@ -586,11 +583,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   pointer-events: none;
   background: repeating-linear-gradient(135deg, var(--busy-a) 0 3px, var(--busy-b) 3px 7px);
   border-left: 3px solid var(--line-strong);
-  font-size: 0.7rem;
-  color: var(--soft);
-  overflow: hidden;
 }
-.cal-busy span { padding: 1px 4px; background: var(--busy-label); }
 .cal-item {
   position: absolute;
   left: 3px;

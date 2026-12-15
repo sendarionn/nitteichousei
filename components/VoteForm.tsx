@@ -208,14 +208,14 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
               start: new Date(s.start),
               end: new Date(s.end),
               text: ev.allDay ? "終日" : formatTime(new Date(s.start), ev.timezone),
-              sub: `${count}人${conflict ? "・予定あり" : ""}`,
+              sub: `${count}人`,
               tone: on ? "selected" : "candidate",
               best: best.has(s.id),
               heat: heatLevel(count, Math.max(ev.participants.length, ...Object.values(counts))),
               preview: changing ? "change" : undefined,
               pressed: on,
               onClick: () => toggle(s.id),
-              ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${best.has(s.id) ? "、最多" : ""}${conflict ? "、予定あり" : ""}`,
+              ariaLabel: `${when} ${on ? "参加" : "不参加"}、${count}人参加${best.has(s.id) ? "、最多" : ""}${conflict ? "、Googleカレンダーの予定と重複" : ""}`,
             };
           })}
         />
