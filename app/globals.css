@@ -221,6 +221,7 @@ select { width: auto; min-width: 10rem; }
   margin: 0 var(--scale-inset);
   --duration-progress: 0%;
   appearance: none; height: 44px; padding: 0; border: 0; background: transparent; cursor: pointer; }
+.duration-field:has(.all-day-switch[aria-checked="true"]) .duration-slider { opacity: 0.4; }
 .duration-slider::-webkit-slider-runnable-track { height: 10px; border-radius: 5px; background: linear-gradient(to right, var(--fg) 0 var(--duration-progress), var(--past) var(--duration-progress) 100%); }
 .duration-slider::-moz-range-track { height: 10px; border-radius: 5px; background: var(--past); }
 .duration-slider::-moz-range-progress { height: 10px; border-radius: 5px; background: var(--fg); }
