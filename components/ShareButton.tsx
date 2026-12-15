@@ -39,10 +39,10 @@ export function ShareButton({ url }: { url: string }) {
   }
 
   const button = (
-    <button type="button" className="secondary share-button" data-copy={result} onClick={share}>
+    <button type="button" className="share-button" data-copy={result} onClick={share}>
       {result === "copied" ? <CheckIcon /> : <ShareIcon />}
       <span aria-live="polite">
-        {result === "copied" ? "コピーしました" : result === "failed" ? "コピーできませんでした" : "日程調整を共有"}
+        {result === "copied" ? "コピーしました" : result === "failed" ? "コピーできませんでした" : "この日程調整を共有"}
       </span>
     </button>
   );
