@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AdPlaceholder } from "./AdPlaceholder.tsx";
 import { PlusCircleIcon } from "./icons.tsx";
 
 export function NewEventLink() {
@@ -15,11 +16,16 @@ export function NewEventLink() {
 
 export function SiteFooter() {
   const path = usePathname();
-  if (path === "/") return null;
+  const eventPage = path.startsWith("/e/");
   return (
-    <footer className="site-footer">
-      {!path.startsWith("/e/") && <NewEventLink />}
-      <Link href="/privacy">プライバシーポリシー</Link>
-    </footer>
+    <>
+      {path !== "/" && (
+        <footer className="site-footer">
+          {!eventPage && <NewEventLink />}
+          <Link href="/privacy">プライバシーポリシー</Link>
+        </footer>
+      )}
+      {(path === "/" || eventPage) && <AdPlaceholder />}
+    </>
   );
 }
