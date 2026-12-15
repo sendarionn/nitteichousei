@@ -331,7 +331,7 @@ export function CreateForm({ origin }: { origin: string }) {
             style={{ "--duration-progress": durationPosition(duration) } as React.CSSProperties}
             onClick={() => durationRef.current?.focus()}
           >
-            {allDay ? "終日" : `${duration / 60}時間（${duration}分）`}
+            {allDay ? "終日" : `${(duration / 60).toFixed(1)}時間`}
           </button>
         </div>
         <input
