@@ -227,21 +227,40 @@ select { width: auto; min-width: 10rem; }
 .duration-readout {
   grid-area: 2 / 1;
   margin-inline: calc(var(--scale-inset) + var(--thumb-width) / 2);
-  --half-label: 4.75rem;
+  container-type: inline-size;
+  position: relative;
+  margin-bottom: 4px;
 }
 .duration-readout button {
+  /* つまみを中心に、両端では吹き出し本体だけを内側へ寄せる */
   position: relative;
-  left: clamp(0px, calc(var(--duration-progress) - var(--half-label)), calc(100% - 2 * var(--half-label)));
-  width: min(100%, 2 * var(--half-label));
+  --offset: calc(100cqi * var(--duration-ratio));
+  left: var(--offset);
+  translate: clamp(calc(-1rem - var(--offset)), -50%, calc(100cqi + 1rem - var(--offset) - 100%)) 0;
+  display: block;
+  width: max-content;
   min-height: 32px;
-  padding: 3px 0;
-  border: 0;
+  padding: 3px 10px;
+  border: 1px solid white;
   border-radius: var(--radius);
-  background: var(--fg);
-  color: var(--on-fg);
+  background: black;
+  color: white;
   font-size: 0.8rem;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+.duration-readout::after {
+  content: "";
+  position: absolute;
+  left: calc(100% * var(--duration-ratio));
+  bottom: 1px;
+  width: 9px;
+  height: 9px;
+  background: black;
+  border: solid white;
+  border-width: 0 1px 1px 0;
+  transform: translate(-50%, 50%) rotate(45deg);
+  pointer-events: none;
 }
 .all-day-label { grid-area: 2 / 2; text-align: center; margin: 0; }
 .duration-slider {

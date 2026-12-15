@@ -325,13 +325,12 @@ export function CreateForm({ origin }: { origin: string }) {
       </div>
       <div className="phase-card duration-field" role="group" aria-labelledby="duration-label">
         <label id="duration-label" className="phase-title" htmlFor="duration">所要時間</label>
-        <div className="duration-readout">
+        <div className="duration-readout" style={{ "--duration-ratio": (duration - minDuration) / (maxDuration - minDuration) } as React.CSSProperties}>
           <button
             type="button"
-            style={{ "--duration-progress": durationPosition(duration) } as React.CSSProperties}
             onClick={() => durationRef.current?.focus()}
           >
-            {allDay ? "終日" : `${(duration / 60).toFixed(1)}時間`}
+            {allDay ? "終日" : `${duration / 60}時間`}
           </button>
         </div>
         <input
