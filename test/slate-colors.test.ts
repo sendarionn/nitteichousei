@@ -32,6 +32,7 @@ test("Slateのライト・ダークでコントラストとヒートマップの
   for (const [name, vars] of [["light", light], ["dark", dark]] as const) {
     for (const [front, back, minimum] of [
       ["fg", "bg", 4.5], ["muted", "bg", 4.5], ["on-fg", "fg", 4.5], ["line-strong", "bg", 3],
+      ["fg", "remove-bg", 4.5], ["soft", "busy-label", 4.5], ["fg", "range-bg", 4.5],
       ...[1, 2, 3, 4].map((level) => [`heat-${level}-fg`, `heat-${level}-bg`, 4.5]),
     ] as [string, string, number][]) {
       assert.ok(contrast(vars[front], vars[back]) >= minimum, `${name}: ${front}/${back} のコントラストが不足しています`);

@@ -122,7 +122,8 @@ const DayColumn = memo(
           {p.active &&
             Array.from({ length: p.slots }, (_, i) => {
               const start = zonedToUtc(p.day, Math.floor((i * p.step) / 60), (i * p.step) % 60, p.tz);
-              const cls = `cal-cell${i % 2 === 1 ? " cal-half" : ""}`;
+              const inRange = p.sel && i >= p.sel[0] && i <= p.sel[1];
+              const cls = `cal-cell${i % 2 === 1 ? " cal-half" : ""}${inRange ? " cal-in-range" : ""}`;
               if (!p.interactive) return <div key={i} className={cls} style={{ height: p.row }} />;
               const past = p.step === 1440 ? dayEnd <= p.nowMinute : start.getTime() < p.nowMinute;
               return (
