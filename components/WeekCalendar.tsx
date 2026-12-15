@@ -103,11 +103,14 @@ const DayColumn = memo(
     const dayStart = zonedToUtc(p.day, 0, 0, p.tz).getTime();
     const dayEnd = zonedToUtc(addDays(p.day, 1), 0, 0, p.tz).getTime();
     const px = (t: number) => ((Math.min(Math.max(t, dayStart), dayEnd) - dayStart) / 60000 / p.step) * p.row;
-    const busyBoxes = p.busy.map(([s, e]) => {
-      const top = px(s);
-      const height = Math.max(px(e) - top, 4);
-      return { top, height };
-    });
+    // 終日の1枠表示では、その日に重なる予定をまとめて日付全体に描画する。
+    const busyBoxes = p.slots === 1 && p.busy.length > 0
+      ? [{ top: 0, height: p.row }]
+      : p.busy.map(([s, e]) => {
+          const top = px(s);
+          const height = Math.max(px(e) - top, 4);
+          return { top, height };
+        });
     const ends = new Set(p.items.filter((it) => it.end > it.start).map((it) => it.end.getTime()));
     return (
       <div className="cal-col" style={{ width: p.width }}>
