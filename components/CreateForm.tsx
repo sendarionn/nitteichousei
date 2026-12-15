@@ -63,6 +63,7 @@ export function CreateForm({ origin }: { origin: string }) {
   const lastSlide = useRef(-Infinity);
   const [allDay, setAllDay] = useState(false);
   const [exclusions, setExclusions] = useState<Filter[]>([]);
+  const trackRef = useRef<HTMLDivElement>(null);
   const durationRef = useRef<HTMLInputElement>(null);
   const [starts, setStarts] = useState<number[]>([]);
   const noticeRef = useRef<HTMLParagraphElement>(null);
@@ -206,9 +207,27 @@ export function CreateForm({ origin }: { origin: string }) {
     }
   }
 
+  // rangeの値は30分刻みのまま、ドラッグ中の描画だけを連続的に更新する。
+  function followPointer(e: React.PointerEvent<HTMLInputElement>) {
+    if (!e.isPrimary || !(e.buttons & 1) || (allDay && starts.length)) return;
+    const input = e.currentTarget;
+    const field = input.parentElement!;
+    const track = input.getBoundingClientRect();
+    const thumb = parseFloat(getComputedStyle(input).getPropertyValue("--thumb-width"));
+    const ratio = (e.clientX - track.left - thumb / 2) / (track.width - thumb);
+    field.style.setProperty("--drag-ratio", String(Math.max(0, Math.min(1, ratio))));
+    field.dataset.dragging = "";
+  }
+
+  function snapDuration(input: HTMLInputElement) {
+    const field = input.parentElement!;
+    field.style.removeProperty("--drag-ratio");
+    delete field.dataset.dragging;
+  }
+
   function canChangeDayMode(target: HTMLElement) {
     if (!starts.length) return true;
-    shake(target);
+    shake(target === durationRef.current ? trackRef.current : target);
     setMessage("終日の設定を変更する前に候補日時を削除してください");
     return false;
   }
@@ -325,9 +344,11 @@ export function CreateForm({ origin }: { origin: string }) {
           })}
         </div>
       </div>
-      <div className="phase-card duration-field" role="group" aria-labelledby="duration-label">
+      <div className="phase-card duration-field" role="group" aria-labelledby="duration-label"
+        style={{ "--snap-ratio": (duration - minDuration) / (maxDuration - minDuration) } as React.CSSProperties}
+      >
         <label id="duration-label" className="phase-title" htmlFor="duration">所要時間</label>
-        <div className="duration-readout" style={{ "--duration-ratio": (duration - minDuration) / (maxDuration - minDuration) } as React.CSSProperties}>
+        <div className="duration-readout">
           <button
             type="button"
             aria-label={allDay ? "終日" : `${duration / 60}時間`}
@@ -355,27 +376,40 @@ export function CreateForm({ origin }: { origin: string }) {
           step={DURATION_STEP}
           value={duration}
           aria-valuetext={allDay ? "終日" : formatDuration(duration)}
+          onPointerDown={(e) => {
+            if (!e.isPrimary || e.button !== 0) return;
+            e.currentTarget.setPointerCapture(e.pointerId);
+            followPointer(e);
+          }}
+          onPointerMove={(e) => {
+            if (e.currentTarget.parentElement?.hasAttribute("data-dragging")) followPointer(e);
+          }}
+          onLostPointerCapture={(e) => snapDuration(e.currentTarget)}
+          onPointerCancel={(e) => snapDuration(e.currentTarget)}
           onPointerUp={(e) => {
+            snapDuration(e.currentTarget);
             // 直前の所要時間と同じ位置のタップでは change が発生しない。
             if (e.button === 0 && allDay && !starts.length) {
               setAllDay(false);
               setMessage(null);
             }
           }}
-          style={{ "--duration-progress": durationPosition(duration) } as React.CSSProperties}
           onChange={(e) => {
             if (allDay && !canChangeDayMode(e.currentTarget)) return;
             const next = Number(e.target.value);
             if (next > duration && sorted.some((t, i) => i > 0 && sorted[i - 1] + next * 60000 > t)) {
-              shake(e.currentTarget);
+              snapDuration(e.currentTarget);
+              shake(trackRef.current);
               return setMessage(OVERLAP_MESSAGE);
             }
             if (next > duration && starts.some((t) => hitsExcluded(t, t + next * 60000, tz!, exclusions))) {
-              shake(e.currentTarget);
+              snapDuration(e.currentTarget);
+              shake(trackRef.current);
               return setMessage("除外した日と重なるため所要時間を延ばせません");
             }
             if (next > duration && starts.some((t) => intersectsRange(t, t + next * 60000, busyWindows))) {
-              shake(e.currentTarget);
+              snapDuration(e.currentTarget);
+              shake(trackRef.current);
               return setMessage("Googleカレンダーの予定と重なるため所要時間を延ばせません");
             }
             setAllDay(false);
@@ -387,6 +421,7 @@ export function CreateForm({ origin }: { origin: string }) {
             setMessage(null);
           }}
         />
+        <div ref={trackRef} className="duration-track" aria-hidden />
         <div className="duration-scale" aria-hidden>
           {durationMarks.map((minutes) => (
             <span key={minutes} style={{ left: durationPosition(minutes) }}>{formatDuration(minutes)}</span>
