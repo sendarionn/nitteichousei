@@ -305,6 +305,20 @@ export function CreateForm({ origin, googleEnabled }: { origin: string; googleEn
     }
   }
 
+  const candidateTools = (
+    <div className="candidate-tools">
+      <GoogleBar google={google} beforeLeave={saveDraft} reserveSpace={googleEnabled} />
+      <div className="day-filters">
+        {filters.map((filter) => (
+          <button key={filter} type="button" className={exclusions.includes(filter) ? "primary" : "secondary"}
+            aria-pressed={exclusions.includes(filter)} onClick={() => toggleFilter(filter)}>
+            {filter}を除外
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
     <form ref={formRef} onSubmit={submit} noValidate>
       <div className="phase-card">
@@ -438,21 +452,9 @@ export function CreateForm({ origin, googleEnabled }: { origin: string; googleEn
 
       <div ref={google.calendarPanel} className="phase-card" role="group" aria-labelledby="candidate-label">
         <span id="candidate-label" className="phase-title">候補日時</span>
-        {tz && (
+        {tz ? (
           <WeekCalendar
-            toolbar={
-              <div className="candidate-tools">
-                <GoogleBar google={google} beforeLeave={saveDraft} reserveSpace={googleEnabled} />
-                <div className="day-filters">
-                  {filters.map((filter) => (
-                    <button key={filter} type="button" className={exclusions.includes(filter) ? "primary" : "secondary"}
-                      aria-pressed={exclusions.includes(filter)} onClick={() => toggleFilter(filter)}>
-                      {filter}を除外
-                    </button>
-                  ))}
-                </div>
-              </div>
-            }
+            toolbar={candidateTools}
             isExcluded={(day) => excluded(day, exclusions)}
             tz={tz}
             allDay={allDay}
@@ -484,6 +486,12 @@ export function CreateForm({ origin, googleEnabled }: { origin: string; googleEn
               ];
             })()}
           />
+        ) : (
+          // 端末のタイムゾーン確定前も、ツールバーの折り返しを含めて高さを確保する。
+          <div className="cal" style={{ visibility: "hidden" }} aria-hidden="true">
+            {candidateTools}
+            <div className="cal-scroll" />
+          </div>
         )}
       </div>
 
