@@ -7,7 +7,7 @@ import { bestSlotIds, tallyWithOwn, type PublicEvent } from "@/lib/types.ts";
 import { isBusy } from "./candidateRange.ts";
 import { CalendarLinks } from "./CalendarLinks.tsx";
 import { ANONYMOUS, restoreVote } from "./creds.ts";
-import { useBusy, useGoogle } from "./google.ts";
+import { useBusyWindow, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
 import { WeekCalendar } from "./WeekCalendar.tsx";
 import type { CalRange } from "./WeekCalendar.tsx";
@@ -44,7 +44,8 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
   const [drag, setDrag] = useState<CalRange | null>(null);
   const google = useGoogle();
   const [range, setRange] = useState<{ min: Date; max: Date } | null>(null);
-  const busy = useBusy(google, range);
+  const busyWindow = useBusyWindow(google, range);
+  const busy = busyWindow?.busy ?? [];
   const endpoint = `/api/events/${ev.id}/responses`;
   const identity = useRef<{ participantId: string; revision: number } | null>(null);
   const pending = useRef<{ name: string; available: string[] } | null>(null);
@@ -237,6 +238,7 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
           ev={ev}
           origin={origin}
           google={google}
+          busyWindow={busyWindow}
           self={{ participantId: ownId, selected, answered: ready, counts }}
         />
       </section>

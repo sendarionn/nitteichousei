@@ -5,7 +5,7 @@ import { googleCalendarUrl } from "@/lib/calendar-links.ts";
 import { ResultsTable, type SelfRow } from "./ResultsTable.tsx";
 import { bestSlotIds, type PublicEvent } from "@/lib/types.ts";
 import { candidateRange, isBusy } from "./candidateRange.ts";
-import { useBusy, type GoogleApi } from "./google.ts";
+import { useBusy, type GoogleApi, type useBusyWindow } from "./google.ts";
 import { sendMetric } from "./metrics.ts";
 
 type Props = {
@@ -13,9 +13,10 @@ type Props = {
   origin: string;
   self: SelfRow;
   google: GoogleApi;
+  busyWindow: ReturnType<typeof useBusyWindow>;
 };
 
-export function CalendarLinks({ ev, origin, self, google }: Props) {
+export function CalendarLinks({ ev, origin, self, google, busyWindow }: Props) {
   const { counts } = self;
   const leaders = useMemo(() => {
     const best = bestSlotIds(counts);
@@ -23,7 +24,10 @@ export function CalendarLinks({ ev, origin, self, google }: Props) {
   }, [counts, ev.slots]);
   const slot = leaders.length === 1 ? leaders[0] : undefined;
   const range = useMemo(() => candidateRange(leaders), [leaders]);
-  const busy = useBusy(google, range);
+  // 表示中のカレンダーで取得した範囲なら、登録候補用のリクエストを重ねない。
+  const covered = range && busyWindow && range.min.getTime() >= busyWindow.from && range.max.getTime() <= busyWindow.to;
+  const extraBusy = useBusy(google, covered ? null : range);
+  const busy = covered ? busyWindow.busy : extraBusy;
   const viewed = useRef(false);
   const used = useRef(false);
   useEffect(() => {

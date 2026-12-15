@@ -6,11 +6,48 @@ import { sendMetric } from "./metrics.ts";
 
 export type GoogleStatus = "loading" | "unconfigured" | "disconnected" | "connected";
 
+const BUSY_ERROR = "予定を取得できませんでした。手動で操作を続けられます";
+
+// 画面内のカレンダーと登録候補で同じ更新タイミングを使う。
+function useBusyRefresh(connected: boolean) {
+  const [revision, setRevision] = useState(0);
+  useEffect(() => {
+    if (!connected) return;
+    let timer: number;
+    function schedule(delay: number) {
+      window.clearTimeout(timer);
+      if (document.visibilityState !== "visible") return;
+      timer = window.setTimeout(() => {
+        if (document.visibilityState !== "visible") return;
+        setRevision((value) => value + 1);
+        schedule(60_000);
+      }, delay);
+    }
+    // タブ復帰時に連続する visibilitychange と focus をまとめる。
+    const resume = () => schedule(200);
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) resume();
+    };
+    schedule(60_000);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("focus", resume);
+    window.addEventListener("pageshow", restore);
+    return () => {
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("focus", resume);
+      window.removeEventListener("pageshow", restore);
+    };
+  }, [connected]);
+  return revision;
+}
+
 // Google連携の状態と認証からの復帰位置を管理する。
 export function useGoogle() {
   const calendarPanel = useRef<HTMLDivElement>(null);
   const returning = useRef(false);
   const [status, setStatus] = useState<GoogleStatus>("loading");
+  const revision = useBusyRefresh(status === "connected");
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -56,27 +93,32 @@ export function useGoogle() {
     setStatus("disconnected");
   }, []);
 
-  const fetchBusy = useCallback(async (timeMin: Date, timeMax: Date): Promise<Busy[] | null> => {
+  const fetchBusy = useCallback(async (timeMin: Date, timeMax: Date, signal?: AbortSignal): Promise<Busy[] | null> => {
     try {
       const r = await fetch("/api/google/freebusy", {
+        signal,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ timeMin: timeMin.toISOString(), timeMax: timeMax.toISOString() }),
       });
+      if (signal?.aborted) return null;
       if (r.status === 401) {
         setStatus("disconnected");
         setNotice("Googleカレンダーとの連携が切れました。再度連携するか、手動で操作を続けてください");
         return null;
       }
       if (!r.ok) throw new Error();
-      return ((await r.json()) as { busy: Busy[] }).busy;
+      const { busy } = (await r.json()) as { busy: Busy[] };
+      if (signal?.aborted) return null;
+      setNotice((prev) => prev === BUSY_ERROR ? null : prev);
+      return busy;
     } catch {
-      setNotice("予定を取得できませんでした。手動で操作を続けられます");
+      if (!signal?.aborted) setNotice(BUSY_ERROR);
       return null;
     }
   }, []);
 
-  return { calendarPanel, status, notice, connect, disconnect, fetchBusy };
+  return { calendarPanel, revision, status, notice, connect, disconnect, fetchBusy };
 }
 
 export type GoogleApi = ReturnType<typeof useGoogle>;
@@ -89,27 +131,24 @@ const DAY = 86400_000;
 const MAX_RANGE = 60 * DAY; // FreeBusy API に送る期間の上限（サーバー側の上限は62日）
 
 // 表示中の期間の予定を取得する
-// - 取得済みの期間に収まる場合は再取得しない
+// - 自動更新の間は、取得済みの期間に収まる移動では再取得しない
 // - 前後に7日の余裕を持たせ、隣接する期間は取得範囲を広げて1回で取る
 // - 古いリクエストの応答で現在の表示を上書きしない
 export function useBusyWindow(google: GoogleApi, range: { min: Date; max: Date } | null) {
-  const [data, setData] = useState<{ from: number; to: number; busy: Busy[] } | null>(null);
+  const [data, setData] = useState<{ revision: number; from: number; to: number; busy: Busy[] } | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
-  const reqId = useRef(0);
-  const { status, fetchBusy } = google;
+  const { status, revision, fetchBusy } = google;
   const min = range?.min.getTime() ?? 0;
   const max = range?.max.getTime() ?? 0;
 
   useEffect(() => {
-    if (status !== "connected") {
-      reqId.current++;
+    if (status !== "connected" || !range) {
       setData(null);
       return;
     }
-    if (!range) return;
     const cur = dataRef.current;
-    if (cur && min >= cur.from && max <= cur.to) return;
+    if (cur && cur.revision === revision && min >= cur.from && max <= cur.to) return;
     let from = min - 7 * DAY;
     let to = max + 7 * DAY;
     if (to - from > MAX_RANGE) {
@@ -119,12 +158,13 @@ export function useBusyWindow(google: GoogleApi, range: { min: Date; max: Date }
       from = Math.min(from, cur.from);
       to = Math.max(to, cur.to);
     }
-    const id = ++reqId.current;
-    fetchBusy(new Date(from), new Date(to)).then((b) => {
-      if (id === reqId.current && b) setData({ from, to, busy: b });
+    const controller = new AbortController();
+    fetchBusy(new Date(from), new Date(to), controller.signal).then((busy) => {
+      if (busy && !controller.signal.aborted) setData({ revision, from, to, busy });
     });
+    return () => controller.abort();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [status, min, max, fetchBusy]);
+  }, [status, revision, min, max, fetchBusy]);
 
   return status === "connected" ? data : null;
 }
