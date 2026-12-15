@@ -751,6 +751,7 @@ main:has(> .event-phases) { padding-bottom: 32px; }
   }
 }
 .phase-card {
+  scroll-margin-top: 12px;
   --phase-padding: 20px;
   min-width: 0;
   margin: 0 0 16px;

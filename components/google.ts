@@ -6,22 +6,27 @@ import { sendMetric } from "./metrics.ts";
 
 export type GoogleStatus = "loading" | "unconfigured" | "disconnected" | "connected";
 
-// Google連携の状態。?google=denied|error で戻ってきた場合はメッセージを出す
+// Google連携の状態と認証からの復帰位置を管理する。
 export function useGoogle() {
+  const calendarPanel = useRef<HTMLDivElement>(null);
+  const returning = useRef(false);
   const [status, setStatus] = useState<GoogleStatus>("loading");
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     const url = new URL(window.location.href);
     const flag = url.searchParams.get("google");
-    if (flag) {
+    if (flag === "denied" || flag === "error") {
       setNotice(
         flag === "denied"
           ? "Googleカレンダーと連携しませんでした。手動で操作を続けられます"
           : "Googleカレンダーと連携できませんでした。手動で操作を続けられます",
       );
+    }
+    if (flag === "connected" || flag === "denied" || flag === "error") {
+      returning.current = true;
       url.searchParams.delete("google");
-      window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+      window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
     }
     fetch("/api/google/status")
       .then((r) => r.json())
@@ -32,6 +37,13 @@ export function useGoogle() {
       })
       .catch(() => setStatus("unconfigured"));
   }, []);
+
+  // カレンダーと連携ボタンの描画後に一度だけパネルの先頭を表示する。
+  useEffect(() => {
+    if (!returning.current || status === "loading" || !calendarPanel.current) return;
+    returning.current = false;
+    calendarPanel.current.scrollIntoView({ block: "start", behavior: "instant" });
+  }, [status]);
 
   const connect = useCallback((beforeLeave?: () => void) => {
     beforeLeave?.();
@@ -64,7 +76,7 @@ export function useGoogle() {
     }
   }, []);
 
-  return { status, notice, connect, disconnect, fetchBusy };
+  return { calendarPanel, status, notice, connect, disconnect, fetchBusy };
 }
 
 export type GoogleApi = ReturnType<typeof useGoogle>;

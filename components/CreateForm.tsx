@@ -354,7 +354,7 @@ export function CreateForm() {
         }}><span /></button>
       </div>
 
-      <div className="phase-card" role="group" aria-labelledby="candidate-label">
+      <div ref={google.calendarPanel} className="phase-card" role="group" aria-labelledby="candidate-label">
         <span id="candidate-label" className="phase-title">候補日時</span>
         {tz && (
           <WeekCalendar

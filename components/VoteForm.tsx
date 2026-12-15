@@ -184,7 +184,7 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
         />
         {!ready && error && <p role="alert" className="error">{error}</p>}
       </section>
-      <section className="phase-card" inert={!ready}>
+      <section ref={google.calendarPanel} className="phase-card" inert={!ready}>
         <h2 className="phase-title">参加できる日時を選択</h2>
         <WeekCalendar
           toolbar={<GoogleBar google={google} />}

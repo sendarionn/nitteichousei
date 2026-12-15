@@ -30,7 +30,7 @@ export function GET(req: Request) {
       const { accessToken, expiresIn } = await exchangeCode(origin, code, saved.verifier);
       jar.set(TOKEN_COOKIE, accessToken, tokenCookieOptions(origin, Math.max(60, expiresIn - 60)));
       track("google", "auth_success");
-      return Response.redirect(`${origin}${returnTo}`, 303);
+      return Response.redirect(`${origin}${withFlag(returnTo, "connected")}`, 303);
     } catch (e) {
       // 認可コード・トークンを含めないよう、種類のみ記録する
       console.error(`[google] callback failed: ${safeErrorLabel(e)}`);
