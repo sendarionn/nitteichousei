@@ -91,6 +91,7 @@ type DayProps = {
   items: ItemView[];
   itemsSig: string;
   busy: [number, number][];
+  excluded: boolean;
   busySig: string;
   sel: [number, number] | null; // 範囲選択中の枠（開始・終了。終了は含む）
   onCell: (start: Date, past: boolean) => void;
@@ -104,7 +105,9 @@ const DayColumn = memo(
     const dayEnd = zonedToUtc(addDays(p.day, 1), 0, 0, p.tz).getTime();
     const px = (t: number) => ((Math.min(Math.max(t, dayStart), dayEnd) - dayStart) / 60000 / p.step) * p.row;
     // 終日の1枠表示では、その日に重なる予定をまとめて日付全体に描画する。
-    const busyBoxes = p.slots === 1 && p.busy.length > 0
+    const busyBoxes = p.excluded
+      ? [{ top: 0, height: p.slots * p.row }]
+      : p.slots === 1 && p.busy.length > 0
       ? [{ top: 0, height: p.row }]
       : p.busy.map(([s, e]) => {
           const top = px(s);
@@ -133,17 +136,17 @@ const DayColumn = memo(
                   className={`${cls}${past ? " cal-past" : ""}`}
                   style={{ height: p.row }}
                   tabIndex={i === p.tabSlot ? 0 : -1}
-                  aria-disabled={past || undefined}
+                  aria-disabled={past || p.excluded || undefined}
                   data-cell={`${p.index}-${i}`}
                   data-past={past || undefined}
                   onFocus={() => p.onCellFocus(p.index, i)}
                   onClick={() => p.onCell(start, past)}
-                  aria-label={`${formatDay(p.day)} ${formatTime(start, p.tz)}${past ? "（選択不可）" : ""}`}
+                  aria-label={`${formatDay(p.day)} ${formatTime(start, p.tz)}${past || p.excluded ? "（選択不可）" : ""}`}
                 />
               );
             })}
           {busyBoxes.map((b, i) => (
-            <div key={`b${i}`} className="cal-busy" style={{ top: b.top, height: b.height }} role="img" aria-label="Googleカレンダーの予定" />
+            <div key={`b${i}`} className="cal-busy" style={{ top: b.top, height: b.height }} role="img" aria-label={p.excluded ? "除外日" : "Googleカレンダーの予定"} />
           ))}
           {p.items.map((it) => {
             const top = px(it.start.getTime());
@@ -202,6 +205,7 @@ const DayColumn = memo(
     a.nowMinute === b.nowMinute &&
     a.tabSlot === b.tabSlot &&
     a.itemsSig === b.itemsSig &&
+    a.excluded === b.excluded &&
     a.busySig === b.busySig &&
     a.sel?.[0] === b.sel?.[0] &&
     a.sel?.[1] === b.sel?.[1] &&
@@ -274,6 +278,7 @@ export function WeekCalendar(props: {
   tz: string;
   initialDate?: Date;
   items: CalItem[];
+  isExcluded?: (day: CivilDate) => boolean;
   busy?: Busy[];
   onCellClick?: (start: Date, past: boolean) => void;
   onRangeChange?: (min: Date, max: Date) => void;
@@ -837,6 +842,7 @@ export function WeekCalendar(props: {
                     itemsSig={dayItems
                       .map((it) => `${it.key}|${it.clickable}|${it.tone}|${it.best}|${it.heat}|${it.preview}|${it.text}|${it.sub}|${it.pressed}|${it.ariaLabel}|${it.start.getTime()}|${it.end.getTime()}`)
                       .join(";")}
+                    excluded={active && Boolean(props.isExcluded?.(d))}
                     busy={dayBusy}
                     busySig={dayBusy.map(([s, e]) => `${s}-${e}`).join(";")}
                     sel={dragRect && i >= dragRect.d0 && i <= dragRect.d1 ? [dragRect.s0, dragRect.s1] : null}

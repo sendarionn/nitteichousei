@@ -378,6 +378,17 @@ button:disabled { cursor: not-allowed; }
 }
 
 /* カレンダー連携: カレンダー直上の主要ボタン */
+.candidate-tools, .day-filters {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.candidate-tools { padding: 8px; background: var(--panel); }
+.candidate-tools .google-bar { padding: 0; }
+.day-filters button { padding: 8px; font-size: 0.85rem; min-height: 44px; }
+
 .google-bar {
   display: flex;
   align-items: center;

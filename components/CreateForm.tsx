@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { addDays, civilKey, civilOf, formatDuration, formatEventRange, formatTime, overlaps, zonedToUtc } from "@/lib/time.ts";
 import { DURATION_STEP, DURATIONS, MAX_FUTURE_MS, MAX_SLOTS } from "@/lib/validate.ts";
 import { allDayStartsInRange, intersectsRange, planAdd, rangeWindows, startsInRange } from "@/lib/range-select.ts";
+import { excluded, filters, hitsExcluded, type Filter } from "@/lib/exclusions.ts";
 import { busyCheckRanges } from "./candidateRange.ts";
 import { useBusyWindow, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
@@ -27,7 +28,7 @@ const TITLE_CHIPS = [
   "旅行", "遊び", "勉強会", "面談", "定例", "イベント",
 ];
 
-type Draft = { title?: string; duration?: number; allDay?: boolean; starts?: string[] };
+type Draft = { exclusions?: Filter[]; title?: string; duration?: number; allDay?: boolean; starts?: string[] };
 
 const minDuration = DURATIONS[0];
 const maxDuration = DURATIONS[DURATIONS.length - 1];
@@ -59,6 +60,7 @@ export function CreateForm({ origin }: { origin: string }) {
   const usedDrag = useRef(false);
   const [duration, setDuration] = useState(60);
   const [allDay, setAllDay] = useState(false);
+  const [exclusions, setExclusions] = useState<Filter[]>([]);
   const [starts, setStarts] = useState<number[]>([]);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const [notice, setNotice] = useState<{ text: string } | null>(null);
@@ -91,13 +93,14 @@ export function CreateForm({ origin }: { origin: string }) {
         if (typeof d.title === "string") setTitle(d.title);
         if (typeof d.duration === "number" && DURATIONS.includes(d.duration)) setDuration(d.duration);
         if (typeof d.allDay === "boolean") setAllDay(d.allDay);
+        if (Array.isArray(d.exclusions)) setExclusions(filters.filter((f) => d.exclusions?.includes(f)));
         if (Array.isArray(d.starts)) setStarts(d.starts.map((s) => new Date(s).getTime()).filter((t) => t > Date.now()));
       } catch {}
     }
   }, []);
 
   const saveDraft = () => {
-    const d: Draft = { title, duration, allDay, starts: starts.map((t) => new Date(t).toISOString()) };
+    const d: Draft = { exclusions, title, duration, allDay, starts: starts.map((t) => new Date(t).toISOString()) };
     sessionStorage.setItem(DRAFT_KEY, JSON.stringify(d));
   };
 
@@ -107,7 +110,18 @@ export function CreateForm({ origin }: { origin: string }) {
 
   const endOf = (t: number) => allDay ? allDayEnd(t) : t + ms;
 
+  function toggleFilter(filter: Filter) {
+    const next = exclusions.includes(filter) ? exclusions.filter((f) => f !== filter) : [...exclusions, filter];
+    const keep = starts.filter((t) => !hitsExcluded(t, endOf(t), tz!, next));
+    const count = starts.length - keep.length;
+    if (count && !window.confirm(`${filter}を除外すると、選択中の候補が${count}件削除されます。除外しますか？`)) return;
+    setStarts(keep);
+    setExclusions(next);
+    setMessage(null);
+  }
+
   function blocked(t: number) {
+    if (hitsExcluded(t, endOf(t), tz!, exclusions)) return "除外した日と重なるため選択できません";
     if (google.status === "loading") return "連携状態を確認中です。少し待ってから選択してください";
     if (google.status === "connected") {
       if (!windowData || t < windowData.from || t >= windowData.to || endOf(t) > windowData.to) {
@@ -334,6 +348,10 @@ export function CreateForm({ origin }: { origin: string }) {
               shake(e.currentTarget);
               return setMessage(OVERLAP_MESSAGE);
             }
+            if (next > duration && starts.some((t) => hitsExcluded(t, t + next * 60000, tz!, exclusions))) {
+              shake(e.currentTarget);
+              return setMessage("除外した日と重なるため所要時間を延ばせません");
+            }
             if (next > duration && starts.some((t) => intersectsRange(t, t + next * 60000, busyWindows))) {
               shake(e.currentTarget);
               return setMessage("Googleカレンダーの予定と重なるため所要時間を延ばせません");
@@ -360,7 +378,20 @@ export function CreateForm({ origin }: { origin: string }) {
         <span id="candidate-label" className="phase-title">候補日時</span>
         {tz && (
           <WeekCalendar
-            toolbar={<GoogleBar google={google} beforeLeave={saveDraft} />}
+            toolbar={
+              <div className="candidate-tools">
+                <GoogleBar google={google} beforeLeave={saveDraft} />
+                <div className="day-filters">
+                  {filters.map((filter) => (
+                    <button key={filter} type="button" className={exclusions.includes(filter) ? "primary" : "secondary"}
+                      aria-pressed={exclusions.includes(filter)} onClick={() => toggleFilter(filter)}>
+                      {filter}を除外
+                    </button>
+                  ))}
+                </div>
+              </div>
+            }
+            isExcluded={(day) => excluded(day, exclusions)}
             tz={tz}
             allDay={allDay}
             busy={busy}
