@@ -259,6 +259,31 @@ select { width: auto; min-width: 10rem; }
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.duration-digits {
+  display: inline-block;
+  vertical-align: bottom;
+  width: 1.75em;
+  overflow: hidden;
+  text-align: center;
+}
+.duration-digits > span { display: block; position: relative; }
+.duration-old { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .roll-up { --entry: 100%; }
+  .roll-down { --entry: -100%; }
+  .duration-digits :is(.roll-up, .roll-down) { animation: duration-roll 90ms ease-out; }
+  .duration-old::before { content: attr(data-value); }
+  .duration-old {
+    display: block;
+    position: absolute;
+    inset: 0;
+    transform: translateY(calc(-1 * var(--entry)));
+  }
+}
+@keyframes duration-roll {
+  from { transform: translateY(var(--entry)); }
+  to { transform: translateY(0); }
+}
 .duration-readout::after {
   content: "";
   position: absolute;

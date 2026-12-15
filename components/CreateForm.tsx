@@ -59,6 +59,8 @@ export function CreateForm({ origin }: { origin: string }) {
   const titleRef = useRef<HTMLInputElement>(null);
   const usedDrag = useRef(false);
   const [duration, setDuration] = useState(60);
+  const [previousDuration, setPreviousDuration] = useState<number | null>(null);
+  const lastSlide = useRef(-Infinity);
   const [allDay, setAllDay] = useState(false);
   const [exclusions, setExclusions] = useState<Filter[]>([]);
   const durationRef = useRef<HTMLInputElement>(null);
@@ -328,9 +330,19 @@ export function CreateForm({ origin }: { origin: string }) {
         <div className="duration-readout" style={{ "--duration-ratio": (duration - minDuration) / (maxDuration - minDuration) } as React.CSSProperties}>
           <button
             type="button"
+            aria-label={allDay ? "終日" : `${duration / 60}時間`}
             onClick={() => durationRef.current?.focus()}
           >
-            {allDay ? "終日" : `${duration / 60}時間`}
+            {allDay ? "終日" : (
+              <>
+                <span className="duration-digits">
+                  <span key={duration} className={previousDuration === null ? undefined : previousDuration < duration ? "roll-up" : "roll-down"}>
+                    {previousDuration !== null && <span aria-hidden="true" className="duration-old" data-value={previousDuration / 60} />}
+                    {duration / 60}
+                  </span>
+                </span>時間
+              </>
+            )}
           </button>
         </div>
         <input
@@ -367,6 +379,10 @@ export function CreateForm({ origin }: { origin: string }) {
               return setMessage("Googleカレンダーの予定と重なるため所要時間を延ばせません");
             }
             setAllDay(false);
+            // 連続操作では途中の数字を送らず、最新値に切り替える。
+            const now = performance.now();
+            setPreviousDuration(allDay || now - lastSlide.current < 90 ? null : duration);
+            lastSlide.current = now;
             setDuration(next);
             setMessage(null);
           }}
@@ -379,6 +395,7 @@ export function CreateForm({ origin }: { origin: string }) {
         <label className="label all-day-label" htmlFor="all-day">終日</label>
         <button id="all-day" type="button" role="switch" aria-checked={allDay} className="all-day-switch" onClick={(event) => {
           if (!canChangeDayMode(event.currentTarget)) return;
+          setPreviousDuration(null);
           setAllDay((v) => !v);
           setMessage(null);
         }}><span /></button>
