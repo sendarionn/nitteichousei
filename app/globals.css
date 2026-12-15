@@ -882,6 +882,7 @@ main:has(> .event-phases) { padding-bottom: 8px; }
   border-radius: var(--radius);
   color: var(--on-fg);
   background: var(--fg);
+  box-shadow: 0 2px 5px #0003, 0 8px 20px #0004;
   font-size: .9rem;
   font-weight: 600;
   pointer-events: none;
