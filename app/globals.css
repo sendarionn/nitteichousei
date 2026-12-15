@@ -681,6 +681,7 @@ button.cal-point::after {
   border-radius: var(--radius);
   overscroll-behavior-x: contain;
 }
+.table-wrap:last-child { margin-bottom: 0; }
 .results { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 0.9rem; }
 .results th, .results td { padding: 8px 10px; white-space: nowrap; }
 .results thead th { font-weight: 600; background: var(--heading); }
@@ -712,13 +713,12 @@ button.cal-point::after {
   color: var(--fg);
 }
 .results .calendar-target .sub { color: inherit; }
-.cal-add { display: inline-flex; align-items: center; justify-content: center; margin: 0 0 12px; text-decoration: none; }
 /* トップ兼作成ページ: 導入をコンパクトにし、フォームを主役にする */
 .landing { margin: 0 auto; padding: 32px 0 0; text-align: center; }
 .landing h1 { font-size: 1.75rem; margin: 0 0 4px; }
 .landing-form { margin-top: 24px; text-align: left; }
 
-/* 作成画面は作成ボタンまで、共有画面は最後のカードまでつなぐ。 */
+/* 作成画面は作成ボタンまで、共有画面は登録ボタンがあればそこまでつなぐ。 */
 .landing-form .phase-card,
 .event-phases > .phase-card:not(:last-child) {
   --connector-height: 32px;
@@ -756,11 +756,14 @@ main:has(> .event-phases) { padding-bottom: 8px; }
   .hint, .meta, .phase-card > .muted { text-align: center; }
   .google-bar, .vote-status { justify-content: center; }
   .cal-add {
-    width: min(100%, 320px);
+    width: min(100%, 440px);
     border-radius: 999px;
     font-weight: 600;
     display: block;
-    margin-inline: auto;
+    margin: 0 auto 16px;
+    text-decoration: none;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
     text-align: center;
   }
 }

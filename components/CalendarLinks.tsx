@@ -54,19 +54,21 @@ export function CalendarLinks({ ev, origin, self, google, busyWindow }: Props) {
   });
   return (
     <>
-      <ResultsTable
-        ev={ev}
-        self={self}
-        targetId={slot?.id}
-        busyIds={new Set(leaders.filter((s) => google.status === "connected" && isBusy(s, busy)).map((s) => s.id))}
-      />
-      {href ? (
+      <section className="phase-card">
+        <h2 className="phase-title">集計結果を確認</h2>
+        <ResultsTable
+          ev={ev}
+          self={self}
+          targetId={slot?.id}
+          busyIds={new Set(leaders.filter((s) => google.status === "connected" && isBusy(s, busy)).map((s) => s.id))}
+        />
+        {leaders.length === 0 && <p className="muted">まだ参加票がありません</p>}
+      </section>
+      {href && (
         <a className="primary cal-add" href={href} onClick={count} target="_blank" rel="noopener noreferrer">
-          Googleカレンダーに追加
+          参加者が最多の候補を<wbr />Googleカレンダーに登録
         </a>
-      ) : leaders.length === 0 ? (
-        <p className="muted">まだ参加票がありません</p>
-      ) : null}
+      )}
     </>
   );
 }

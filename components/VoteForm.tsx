@@ -170,7 +170,7 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
   return (
     <>
       <section className="phase-card">
-        <h2 className="phase-title"><label htmlFor="name">名前</label></h2>
+        <h2 className="phase-title"><label htmlFor="name">名前を入力</label></h2>
         <input
           id="name"
           value={name}
@@ -231,16 +231,13 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
         )}
       </section>
 
-      <section className="phase-card">
-        <h2 className="phase-title">カレンダーに登録</h2>
-        <CalendarLinks
-          ev={ev}
-          origin={origin}
-          google={google}
-          busyWindow={busyWindow}
-          self={{ participantId: ownId, selected, answered: ready, counts }}
-        />
-      </section>
+      <CalendarLinks
+        ev={ev}
+        origin={origin}
+        google={google}
+        busyWindow={busyWindow}
+        self={{ participantId: ownId, selected, answered: ready, counts }}
+      />
     </>
   );
 }

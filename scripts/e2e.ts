@@ -100,7 +100,7 @@ const a = await reg({ name: "佐藤", email: "sato@example.com", available: [s1,
 const tiedPage = await call("GET", `/e/${id}`);
 assert.equal(tiedPage.status, 200);
 assert.match(tiedPage.text, /class="results"/);
-assert.doesNotMatch(tiedPage.text, /calendar-target|calendar-option|Googleカレンダーに追加|まだ参加票がありません/);
+assert.doesNotMatch(tiedPage.text, /calendar-target|calendar-option|参加者が最多の候補を|まだ参加票がありません/);
 const b = await reg({ name: "鈴木", email: "" });
 const c = await reg({ name: "高橋", email: "takahashi@example.com" });
 const d = await reg({ name: "田中", available: [] });
@@ -185,7 +185,7 @@ assert.match(page.text, /property="og:title" content="E2E 定例会議"/);
 assert.match(page.text.split("</head>")[0], /property="og:description" content="[0-9]+\/[0-9]+\(.\)、[0-9]+\/[0-9]+\(.\)"/);
 assert.match(page.text, /この日程調整を共有/);
 assert.equal((page.text.match(/class="home-link"/g) ?? []).length, 1);
-assert.match(page.text, /Googleカレンダーに追加/);
+assert.match(page.text, /参加者が最多の候補を/);
 assert.match(page.text, /calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
 assert.doesNotMatch(page.text, /開催日時を確定|確定を解除|outlook\.|Appleカレンダー|ICSファイル/);
 assert.equal((page.text.match(/class="calendar-target"/g) ?? []).length, 1);
