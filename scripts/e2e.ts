@@ -182,6 +182,7 @@ assert.equal((await schedule(id, 0)).status, 404);
 assert.equal((await call("GET", `/api/events/${id}/ics`)).status, 404);
 const page = await call("GET", `/e/${id}`);
 assert.match(page.text, /property="og:title" content="E2E 定例会議"/);
+assert.match(page.text.split("</head>")[0], /property="og:description" content="[0-9]+\/[0-9]+\(.\)、[0-9]+\/[0-9]+\(.\)"/);
 assert.match(page.text, /この日程調整を共有/);
 assert.equal((page.text.match(/class="home-link"/g) ?? []).length, 1);
 assert.match(page.text, /Googleカレンダーに追加/);

@@ -4,6 +4,8 @@ const noStore = { key: "Cache-Control", value: "private, no-store, max-age=0" };
 const noIndex = { key: "X-Robots-Tag", value: "noindex, nofollow" };
 
 const nextConfig: NextConfig = {
+  // LINEなど、HTMLのheadだけを読む共有先にも候補日を届ける。
+  htmlLimitedBots: /.*/,
   serverExternalPackages: ["@electric-sql/pglite"],
   poweredByHeader: false,
   async headers() {

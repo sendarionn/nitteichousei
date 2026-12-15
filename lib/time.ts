@@ -92,6 +92,17 @@ export function formatDay(c: CivilDate): string {
   return `${c.m}/${c.d}(${WEEKDAYS[weekdayOf(c)]})`;
 }
 
+// 開始日時順の候補から、イベント現地の日付を重複なくプレビューに載せる。
+export function formatPreviewDays(slots: readonly { start: string }[], tz: string): string {
+  const days = new Map<string, string>();
+  for (const slot of slots) {
+    const day = civilOf(new Date(slot.start), tz);
+    days.set(civilKey(day), formatDay(day));
+    if (days.size > 5) break;
+  }
+  return [...days.values()].slice(0, 5).join("、") + (days.size > 5 ? "…" : "");
+}
+
 export function formatTime(date: Date, tz: string): string {
   const p = zonedParts(date, tz);
   return `${pad(p.h)}:${pad(p.mi)}`;
