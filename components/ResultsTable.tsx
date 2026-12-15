@@ -1,3 +1,4 @@
+import { ANONYMOUS } from "./creds.ts";
 import { useEffect, useRef } from "react";
 import { formatEventRange } from "@/lib/time.ts";
 import type { PublicEvent } from "@/lib/types.ts";
@@ -73,7 +74,7 @@ export function ResultsTable({ ev, self, targetId, busyIds }: Props) {
             {others.map((p) => (
               <tr key={p.id}>
                 <th scope="row" className="name">
-                  {p.name}
+                  {p.name === ANONYMOUS ? "" : p.name}
                   {!p.answered && <span className="sub">未回答</span>}
                 </th>
                 {slots.map(({ id }) => (

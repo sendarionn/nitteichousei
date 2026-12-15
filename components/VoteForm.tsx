@@ -173,7 +173,6 @@ export function VoteForm({ ev, origin }: { ev: PublicEvent; origin: string }) {
         <h2 className="phase-title"><label htmlFor="name">名前</label></h2>
         <input
           id="name"
-          placeholder={ANONYMOUS}
           value={name}
           maxLength={50}
           autoComplete="name"

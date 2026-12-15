@@ -155,7 +155,7 @@ body {
   line-height: 1.6;
 }
 
-.site-footer .home-link {
+.home-link, .event-actions .share-button {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -188,7 +188,7 @@ main {
   border-top: 1px solid var(--line);
   font-size: 0.85rem;
 }
-.site-footer a { color: var(--muted); }
+.site-footer a:not(.home-link) { color: var(--muted); }
 
 h1 { font-size: 1.5rem; margin: 16px 0 8px; line-height: 1.35; overflow-wrap: anywhere; }
 h2 { font-size: 1.1rem; margin: 0 0 12px; }
@@ -325,7 +325,25 @@ button:disabled { cursor: not-allowed; }
 .done > p { margin: 0 0 8px; font-weight: 600; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.share-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
+main:has(.event-actions) + .site-footer .home-link { display: none; }
+.event-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 48px;
+  text-align: center;
+}
+.event-actions > * { justify-content: center; }
+.event-actions svg { flex: none; }
+@media (max-width: 480px) {
+  .event-actions { gap: 8px; }
+  .event-actions > :is(.share-button, .home-link) {
+    padding-inline: 6px;
+    gap: 4px;
+    font-size: 0.8125rem;
+    text-wrap: balance;
+  }
+}
 
 /* アイコンのみのボタン（aria-label で名前を付ける）。タップ対象は44px四方 */
 .icon-button {
@@ -729,7 +747,7 @@ button.cal-point::after {
 }
 
 /* 作成・日程調整の各操作を区切る共通カード */
-main:has(> .event-phases) { padding-bottom: 32px; }
+main:has(> .event-phases) { padding-bottom: 8px; }
 .event-heading { text-align: center; }
 .event-phases {
   margin-top: 24px;
