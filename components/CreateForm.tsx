@@ -61,6 +61,7 @@ export function CreateForm({ origin }: { origin: string }) {
   const [duration, setDuration] = useState(60);
   const [allDay, setAllDay] = useState(false);
   const [exclusions, setExclusions] = useState<Filter[]>([]);
+  const durationRef = useRef<HTMLInputElement>(null);
   const [starts, setStarts] = useState<number[]>([]);
   const noticeRef = useRef<HTMLParagraphElement>(null);
   const [notice, setNotice] = useState<{ text: string } | null>(null);
@@ -324,7 +325,17 @@ export function CreateForm({ origin }: { origin: string }) {
       </div>
       <div className="phase-card duration-field" role="group" aria-labelledby="duration-label">
         <label id="duration-label" className="phase-title" htmlFor="duration">所要時間</label>
+        <div className="duration-readout">
+          <button
+            type="button"
+            style={{ "--duration-progress": durationPosition(duration) } as React.CSSProperties}
+            onClick={() => durationRef.current?.focus()}
+          >
+            {allDay ? "終日" : `${duration / 60}時間（${duration}分）`}
+          </button>
+        </div>
         <input
+          ref={durationRef}
           id="duration"
           className="duration-slider"
           type="range"
