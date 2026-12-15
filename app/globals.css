@@ -717,6 +717,7 @@ button.cal-point::after {
 }
 
 /* 作成・日程調整の各操作を区切る共通カード */
+main:has(> .event-phases) { padding-bottom: 32px; }
 .event-heading { text-align: center; }
 .event-phases {
   margin-top: 24px;
