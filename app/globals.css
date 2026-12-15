@@ -325,7 +325,6 @@ button:disabled { cursor: not-allowed; }
 .done > p { margin: 0 0 8px; font-weight: 600; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-main:has(.event-actions) + .site-footer .home-link { display: none; }
 .event-actions {
   display: flex;
   justify-content: center;
