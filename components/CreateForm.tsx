@@ -310,7 +310,6 @@ export function CreateForm({ origin }: { origin: string }) {
       </div>
       <div className="phase-card duration-field" role="group" aria-labelledby="duration-label">
         <label id="duration-label" className="phase-title" htmlFor="duration">所要時間</label>
-        <output htmlFor="duration">{allDay ? "終日" : formatDuration(duration)}</output>
         <input
           id="duration"
           className="duration-slider"
