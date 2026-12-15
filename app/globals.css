@@ -224,6 +224,15 @@ select { width: auto; min-width: 10rem; }
   column-gap: clamp(16px, 4vw, 32px);
   align-items: center;
 }
+/* 本体と先端で同じ位置を補間し、両端でもずれないようにする。 */
+@property --duration-ratio {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .duration-readout { transition: --duration-ratio 100ms ease-out; }
+}
 .duration-readout {
   grid-area: 2 / 1;
   margin-inline: calc(var(--scale-inset) + var(--thumb-width) / 2);
