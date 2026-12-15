@@ -10,6 +10,7 @@
   --past: #e8e8ec;
   --busy-a: #d9d9e0;
   --busy-b: #f0f0f3;
+  --busy-border: #b9bdc6;
   --range-bg: #e5e6e9;
   --remove-bg: #cdced6;
   --heat-1-bg: #e8e8ec;
@@ -36,6 +37,7 @@
     --past: #272a2d;
     --busy-a: #43484e;
     --busy-b: #212225;
+    --busy-border: #565c65;
     --range-bg: #27272a;
     --remove-bg: #43484e;
     --heat-1-bg: #212225;
@@ -574,7 +576,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
 .cal-day .cal-cell.cal-in-range:not(.cal-past) { background: var(--range-bg); }
 /* 選択不可（過去） */
 .cal-cell.cal-past { background: var(--past); cursor: not-allowed; }
-/* Googleカレンダーの予定あり: 斜線のみ。候補選択を妨げない */
+/* Googleカレンダーの予定あり: 斜線と薄い枠線。候補選択を妨げない */
 .cal-busy {
   position: absolute;
   left: 0;
@@ -582,7 +584,7 @@ button.cal-cell:focus-visible { outline-offset: -2px; box-shadow: none; }
   z-index: 1;
   pointer-events: none;
   background: repeating-linear-gradient(135deg, var(--busy-a) 0 3px, var(--busy-b) 3px 7px);
-  border-left: 3px solid var(--line-strong);
+  border: 1px solid var(--busy-border);
 }
 .cal-item {
   position: absolute;
