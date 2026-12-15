@@ -49,7 +49,7 @@ function shake(target: Element | null | undefined) {
   animation.onfinish = animation.oncancel = clear;
 }
 
-export function CreateForm({ origin }: { origin: string }) {
+export function CreateForm({ origin, googleEnabled }: { origin: string; googleEnabled: boolean }) {
   const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
   const [tz, setTz] = useState<string | null>(null);
@@ -424,7 +424,7 @@ export function CreateForm({ origin }: { origin: string }) {
         <div ref={trackRef} className="duration-track" aria-hidden />
         <div className="duration-scale" aria-hidden>
           {durationMarks.map((minutes) => (
-            <span key={minutes} style={{ left: durationPosition(minutes) }}>{formatDuration(minutes)}</span>
+            <span key={minutes} style={{ left: durationPosition(minutes) }}>{minutes / 60}</span>
           ))}
         </div>
         <label className="label all-day-label" htmlFor="all-day">終日</label>
@@ -442,7 +442,7 @@ export function CreateForm({ origin }: { origin: string }) {
           <WeekCalendar
             toolbar={
               <div className="candidate-tools">
-                <GoogleBar google={google} beforeLeave={saveDraft} />
+                <GoogleBar google={google} beforeLeave={saveDraft} reserveSpace={googleEnabled} />
                 <div className="day-filters">
                   {filters.map((filter) => (
                     <button key={filter} type="button" className={exclusions.includes(filter) ? "primary" : "secondary"}

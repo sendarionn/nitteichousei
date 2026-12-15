@@ -482,7 +482,12 @@ button:disabled { cursor: not-allowed; }
   gap: 6px;
 }
 .candidate-tools { padding: 8px; background: var(--panel); }
-.candidate-tools .google-bar { padding: 0; }
+.candidate-tools .google-bar {
+  width: min(100%, 19em);
+  min-height: 44px;
+  padding: 0;
+}
+.candidate-tools .connect-button { width: 100%; }
 .day-filters button { padding: 8px; font-size: 0.85rem; min-height: 44px; }
 
 .google-bar {

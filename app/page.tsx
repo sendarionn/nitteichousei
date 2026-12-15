@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { googleConfigured } from "@/lib/google.ts";
 import { appOrigin } from "@/lib/origin.ts";
 import { CreateForm } from "@/components/CreateForm.tsx";
 
@@ -11,7 +12,7 @@ export default async function LandingPage() {
     <div className="landing">
       <h1>日程調整ツール</h1>
       <div className="landing-form">
-        <CreateForm origin={await appOrigin()} />
+        <CreateForm origin={await appOrigin()} googleEnabled={googleConfigured()} />
       </div>
       <footer className="landing-footer">
         <Link href="/privacy">プライバシーポリシー</Link>
