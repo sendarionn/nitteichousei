@@ -12,11 +12,10 @@ const props = {
   focusable: false,
 };
 
-export function CopyIcon() {
+export function ShareIcon() {
   return (
     <svg {...props}>
-      <rect x="9" y="9" width="11" height="11" rx="2" />
-      <path d="M5 15V6a2 2 0 0 1 2-2h8" />
+      <path d="M12 15V3m-4 4 4-4 4 4M7 10H5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1h-2" />
     </svg>
   );
 }

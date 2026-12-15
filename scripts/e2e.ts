@@ -181,6 +181,8 @@ assert.equal((await schedule(id, 0, s1)).status, 404);
 assert.equal((await schedule(id, 0)).status, 404);
 assert.equal((await call("GET", `/api/events/${id}/ics`)).status, 404);
 const page = await call("GET", `/e/${id}`);
+assert.match(page.text, /property="og:title" content="E2E 定例会議"/);
+assert.match(page.text, /日程調整を共有/);
 assert.match(page.text, /Googleカレンダーに追加/);
 assert.match(page.text, /calendar\.google\.com\/calendar\/render\?action=TEMPLATE/);
 assert.doesNotMatch(page.text, /開催日時を確定|確定を解除|outlook\.|Appleカレンダー|ICSファイル/);

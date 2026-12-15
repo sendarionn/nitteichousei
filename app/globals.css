@@ -325,8 +325,7 @@ button:disabled { cursor: not-allowed; }
 .done > p { margin: 0 0 8px; font-weight: 600; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.copy { display: flex; gap: 8px; }
-.copy input { flex: 1; min-width: 0; font-size: 0.9rem; }
+.share-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; margin-top: 8px; }
 
 /* アイコンのみのボタン（aria-label で名前を付ける）。タップ対象は44px四方 */
 .icon-button {
