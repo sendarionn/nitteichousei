@@ -334,6 +334,9 @@ main:has(.event-actions) + .site-footer .home-link { display: none; }
   text-align: center;
 }
 .event-actions > * { justify-content: center; }
+.share-dialog { padding: 24px; background: var(--panel); color: var(--fg); border: 1px solid var(--panel-stroke); border-radius: var(--radius); text-align: center; }
+.share-dialog h2 { margin: 0 0 16px; font-size: 1.1rem; }
+.share-dialog form { margin-top: 12px; }
 .event-actions svg { flex: none; }
 @media (max-width: 480px) {
   .event-actions { gap: 8px; }

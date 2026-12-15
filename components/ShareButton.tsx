@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { shareUrl, takeCreatedShare } from "./share.ts";
 import { CheckIcon, ShareIcon } from "./icons.tsx";
 
 export function ShareButton({ url }: { url: string }) {
@@ -9,22 +10,24 @@ export function ShareButton({ url }: { url: string }) {
   const sharing = useRef(false);
   useEffect(() => () => window.clearTimeout(timer.current), []);
 
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const modal = dialog.current;
+    takeCreatedShare(url)?.then((outcome) => {
+      if (outcome === "unavailable" && modal?.isConnected) modal.showModal();
+    });
+  }, [url]);
+
   async function share() {
     if (sharing.current) return;
     window.clearTimeout(timer.current);
     setResult(null);
-    const data = { url };
-    if (navigator.share && (!navigator.canShare || navigator.canShare(data))) {
-      sharing.current = true;
-      try {
-        await navigator.share(data);
-        return;
-      } catch (error) {
-        // 共有を取り消した場合はクリップボードを変更しない。
-        if (error instanceof Error && error.name === "AbortError") return;
-      } finally {
-        sharing.current = false;
-      }
+    sharing.current = true;
+    const outcome = await shareUrl(url);
+    sharing.current = false;
+    if (outcome !== "unavailable") {
+      dialog.current?.close();
+      return;
     }
     try {
       await navigator.clipboard.writeText(url);
@@ -35,12 +38,25 @@ export function ShareButton({ url }: { url: string }) {
     timer.current = window.setTimeout(() => setResult(null), 2500);
   }
 
-  return (
+  const button = (
     <button type="button" className="secondary share-button" data-copy={result} onClick={share}>
       {result === "copied" ? <CheckIcon /> : <ShareIcon />}
       <span aria-live="polite">
         {result === "copied" ? "コピーしました" : result === "failed" ? "コピーできませんでした" : "日程調整を共有"}
       </span>
     </button>
+  );
+
+  return (
+    <>
+      {button}
+      <dialog ref={dialog} className="share-dialog" aria-labelledby="share-heading">
+        <h2 id="share-heading">日程調整を作成しました</h2>
+        {button}
+        <form method="dialog">
+          <button className="link">閉じる</button>
+        </form>
+      </dialog>
+    </>
   );
 }

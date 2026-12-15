@@ -1,16 +1,17 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { appOrigin } from "@/lib/origin.ts";
 import { CreateForm } from "@/components/CreateForm.tsx";
 
 export const metadata: Metadata = { title: "日程調整ツール" };
 
-export default function LandingPage() {
+export default async function LandingPage() {
   const contact = process.env.CONTACT_URL;
   return (
     <div className="landing">
       <h1>日程調整ツール</h1>
       <div className="landing-form">
-        <CreateForm />
+        <CreateForm origin={await appOrigin()} />
       </div>
       <footer className="landing-footer">
         <Link href="/privacy">プライバシーポリシー</Link>

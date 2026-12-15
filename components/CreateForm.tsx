@@ -8,6 +8,7 @@ import { allDayStartsInRange, intersectsRange, planAdd, rangeWindows, startsInRa
 import { busyCheckRanges } from "./candidateRange.ts";
 import { useBusyWindow, useGoogle } from "./google.ts";
 import { GoogleBar } from "./GoogleBar.tsx";
+import { shareCreatedEvent } from "./share.ts";
 import { TrashIcon } from "./icons.tsx";
 import { WeekCalendar, type CalRange } from "./WeekCalendar.tsx";
 
@@ -47,7 +48,7 @@ function shake(target: Element | null | undefined) {
   animation.onfinish = animation.oncancel = clear;
 }
 
-export function CreateForm() {
+export function CreateForm({ origin }: { origin: string }) {
   const formRef = useRef<HTMLFormElement>(null);
   const router = useRouter();
   const [tz, setTz] = useState<string | null>(null);
@@ -259,7 +260,9 @@ export function CreateForm() {
       });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? "作成できませんでした");
-      router.push(`/e/${j.id}`);
+      const path = `/e/${j.id}`;
+      shareCreatedEvent(origin + path);
+      router.push(path);
     } catch (err) {
       setError((err as Error).message);
       setSubmitting(false);
