@@ -188,6 +188,13 @@ export function CreateForm() {
     }
   }
 
+  function canChangeDayMode(target: HTMLElement) {
+    if (!starts.length) return true;
+    shake(target);
+    setMessage("終日の設定を変更する前に候補日時を削除してください");
+    return false;
+  }
+
   function updateTitle(value: string) {
     setTitle(value);
     if (titleMissing && value.trim()) {
@@ -309,9 +316,17 @@ export function CreateForm() {
           max={maxDuration}
           step={DURATION_STEP}
           value={duration}
-          disabled={allDay}
+          aria-valuetext={allDay ? "終日" : formatDuration(duration)}
+          onPointerUp={(e) => {
+            // 直前の所要時間と同じ位置のタップでは change が発生しない。
+            if (e.button === 0 && allDay && !starts.length) {
+              setAllDay(false);
+              setMessage(null);
+            }
+          }}
           style={{ "--duration-progress": durationPosition(duration) } as React.CSSProperties}
           onChange={(e) => {
+            if (allDay && !canChangeDayMode(e.currentTarget)) return;
             const next = Number(e.target.value);
             if (next > duration && sorted.some((t, i) => i > 0 && sorted[i - 1] + next * 60000 > t)) {
               shake(e.currentTarget);
@@ -321,6 +336,7 @@ export function CreateForm() {
               shake(e.currentTarget);
               return setMessage("Googleカレンダーの予定と重なるため所要時間を延ばせません");
             }
+            setAllDay(false);
             setDuration(next);
             setMessage(null);
           }}
@@ -332,10 +348,7 @@ export function CreateForm() {
         </div>
         <label className="label all-day-label" htmlFor="all-day">終日</label>
         <button id="all-day" type="button" role="switch" aria-checked={allDay} className="all-day-switch" onClick={(event) => {
-          if (starts.length > 0) {
-            shake(event.currentTarget);
-            return setMessage("終日の設定を変更する前に候補日時を削除してください");
-          }
+          if (!canChangeDayMode(event.currentTarget)) return;
           setAllDay((v) => !v);
           setMessage(null);
         }}><span /></button>
