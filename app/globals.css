@@ -335,6 +335,7 @@ select { width: auto; min-width: 10rem; }
   border-radius: 2px;
   background: var(--slider-color);
 }
+.duration-field:has(.all-day-switch[aria-checked="true"]) .duration-readout { visibility: hidden; }
 .duration-field:has(.all-day-switch[aria-checked="true"]) .duration-track {
   --slider-color: var(--slider-muted);
   --track-color: var(--track-muted);
