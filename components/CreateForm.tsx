@@ -38,16 +38,21 @@ function durationPosition(minutes: number) {
   return `${((minutes - minDuration) / (maxDuration - minDuration)) * 100}%`;
 }
 
-// 30分刻みの選択境界までに引力を滑らかにゼロにし、目盛り上でも動きを止めない。
+// ドラッグ中は毎時の前後5分で目盛りに留め、30分刻みの選択境界までに滑らかに離す。
 function magneticRatio(ratio: number) {
   const position = Math.max(0, Math.min(1, ratio));
   const range = maxDuration - minDuration;
   const minutes = minDuration + position * range;
-  const offset = minutes - Math.round(minutes / 60) * 60;
-  const distance = Math.abs(offset) / (DURATION_STEP / 2);
-  if (distance >= 1) return position;
-  const pull = 0.8 * (1 - distance ** 2) ** 2;
-  return position - (offset * pull) / range;
+  const mark = Math.round(minutes / 60) * 60;
+  const distance = Math.abs(minutes - mark);
+  const hold = 5;
+  const boundary = DURATION_STEP / 2;
+  if (distance >= boundary) return position;
+  if (distance <= hold) return (mark - minDuration) / range;
+
+  const t = (distance - hold) / (boundary - hold);
+  const release = t * t * (3 - 2 * t);
+  return (mark - minDuration + (minutes - mark) * release) / range;
 }
 
 // 同じ操作を繰り返しても、対象の揺れだけを最初から再生する。
