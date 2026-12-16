@@ -38,6 +38,18 @@ function durationPosition(minutes: number) {
   return `${((minutes - minDuration) / (maxDuration - minDuration)) * 100}%`;
 }
 
+// 30分刻みの選択境界までに引力を滑らかにゼロにし、目盛り上でも動きを止めない。
+function magneticRatio(ratio: number) {
+  const position = Math.max(0, Math.min(1, ratio));
+  const range = maxDuration - minDuration;
+  const minutes = minDuration + position * range;
+  const offset = minutes - Math.round(minutes / 60) * 60;
+  const distance = Math.abs(offset) / (DURATION_STEP / 2);
+  if (distance >= 1) return position;
+  const pull = 0.8 * (1 - distance ** 2) ** 2;
+  return position - (offset * pull) / range;
+}
+
 // 同じ操作を繰り返しても、対象の揺れだけを最初から再生する。
 function shake(target: Element | null | undefined) {
   if (!target) return;
@@ -215,7 +227,7 @@ export function CreateForm({ origin, googleEnabled }: { origin: string; googleEn
     const track = input.getBoundingClientRect();
     const thumb = parseFloat(getComputedStyle(input).getPropertyValue("--thumb-width"));
     const ratio = (e.clientX - track.left - thumb / 2) / (track.width - thumb);
-    field.style.setProperty("--drag-ratio", String(Math.max(0, Math.min(1, ratio))));
+    field.style.setProperty("--drag-ratio", String(magneticRatio(ratio)));
     field.dataset.dragging = "";
   }
 
