@@ -39,7 +39,7 @@ function durationPosition(minutes: number) {
 }
 
 // ドラッグ中は毎時の前後5分で目盛りに留め、30分刻みの選択境界までに滑らかに離す。
-function magneticRatio(ratio: number) {
+function magneticRatio(ratio: number, previous: number | null) {
   const position = Math.max(0, Math.min(1, ratio));
   const range = maxDuration - minDuration;
   const minutes = minDuration + position * range;
@@ -50,9 +50,12 @@ function magneticRatio(ratio: number) {
   if (distance >= boundary) return position;
   if (distance <= hold) return (mark - minDuration) / range;
 
+  const approaching = previous !== null && Math.abs(minDuration + previous * range - mark) > distance;
   const t = (distance - hold) / (boundary - hold);
+  // 目盛りに近づく段階から指より先につまみを寄せ、離れる側は従来の抵抗感を保つ。
   const release = t * t * (3 - 2 * t);
-  return (mark - minDuration + (minutes - mark) * release) / range;
+  const weight = approaching ? release * release : release;
+  return (mark - minDuration + (minutes - mark) * weight) / range;
 }
 
 // 同じ操作を繰り返しても、対象の揺れだけを最初から再生する。
@@ -81,6 +84,7 @@ export function CreateForm({ origin, googleEnabled }: { origin: string; googleEn
   const [allDay, setAllDay] = useState(false);
   const [exclusions, setExclusions] = useState<Filter[]>([]);
   const trackRef = useRef<HTMLDivElement>(null);
+  const lastPointerRatio = useRef<number | null>(null);
   const durationRef = useRef<HTMLInputElement>(null);
   const [starts, setStarts] = useState<number[]>([]);
   const noticeRef = useRef<HTMLParagraphElement>(null);
@@ -232,12 +236,15 @@ export function CreateForm({ origin, googleEnabled }: { origin: string; googleEn
     const track = input.getBoundingClientRect();
     const thumb = parseFloat(getComputedStyle(input).getPropertyValue("--thumb-width"));
     const ratio = (e.clientX - track.left - thumb / 2) / (track.width - thumb);
-    field.style.setProperty("--drag-ratio", String(magneticRatio(ratio)));
+    if (ratio === lastPointerRatio.current) return;
+    field.style.setProperty("--drag-ratio", String(magneticRatio(ratio, lastPointerRatio.current)));
+    lastPointerRatio.current = ratio;
     field.dataset.dragging = "";
   }
 
   function snapDuration(input: HTMLInputElement) {
     const field = input.parentElement!;
+    lastPointerRatio.current = null;
     field.style.removeProperty("--drag-ratio");
     delete field.dataset.dragging;
   }
