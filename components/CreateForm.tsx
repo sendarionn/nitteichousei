@@ -32,7 +32,6 @@ type Draft = { exclusions?: Filter[]; title?: string; duration?: number; allDay?
 
 const minDuration = DURATIONS[0];
 const maxDuration = DURATIONS[DURATIONS.length - 1];
-const durationMarks = DURATIONS.filter((minutes) => minutes % 60 === 0);
 
 function durationPosition(minutes: number) {
   return `${((minutes - minDuration) / (maxDuration - minDuration)) * 100}%`;
@@ -461,8 +460,8 @@ export function CreateForm({ origin, googleEnabled }: { origin: string; googleEn
         />
         <div ref={trackRef} className="duration-track" aria-hidden />
         <div className="duration-scale" aria-hidden>
-          {durationMarks.map((minutes) => (
-            <span key={minutes} style={{ left: durationPosition(minutes) }}>{minutes / 60}</span>
+          {DURATIONS.map((minutes) => (
+            <span key={minutes} style={{ left: durationPosition(minutes) }}>{minutes % 60 === 0 ? minutes / 60 : null}</span>
           ))}
         </div>
         <label className="label all-day-label" htmlFor="all-day">終日</label>
