@@ -37,12 +37,12 @@ function durationPosition(minutes: number) {
   return `${((minutes - minDuration) / (maxDuration - minDuration)) * 100}%`;
 }
 
-// ドラッグ中は毎時の前後5分で目盛りに留め、30分刻みの選択境界までに滑らかに離す。
+// ドラッグ中は各目盛りの前後5分で目盛りに留め、30分刻みの選択境界までに滑らかに離す。
 function magneticRatio(ratio: number, previous: number | null) {
   const position = Math.max(0, Math.min(1, ratio));
   const range = maxDuration - minDuration;
   const minutes = minDuration + position * range;
-  const mark = Math.round(minutes / 60) * 60;
+  const mark = minDuration + Math.round((minutes - minDuration) / DURATION_STEP) * DURATION_STEP;
   const distance = Math.abs(minutes - mark);
   const hold = 5;
   const boundary = DURATION_STEP / 2;
