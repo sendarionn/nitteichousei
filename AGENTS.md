@@ -18,7 +18,7 @@ Upgrade reminders emitted by this project's installed Next.js CLI during `next d
 
 # 開発規則
 
-Claude Code・Codex など、このリポジトリで作業するすべてのエージェントに共通する規則
+Claude Code・Codex など、このリポジトリで作業するすべてのエージェントに共通する規則。
 
 ## 着手前
 
